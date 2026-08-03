@@ -13,6 +13,11 @@
 CFLAGS += -I$(PROJECT)/include
 
 SRCS += $(PROJECT)/src/main.c
+SRCS += $(PROJECT)/src/framegen64.c
+SRCS += $(PROJECT)/src/msequence.c
+# SRCS += $(PROJECT)/src/qpacketmodem.proto.c
+SRCS += $(PROJECT)/src/qpilotgen.c
+
 SRCS += $(DRIVERS)/rf-transceiver/ad9361/ad9361_api.c \
 	$(DRIVERS)/rf-transceiver/ad9361/ad9361.c \
 	$(DRIVERS)/rf-transceiver/ad9361/ad9361_conv.c \

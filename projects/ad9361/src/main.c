@@ -462,7 +462,7 @@ int main(void)
 {
 
 	// create frame generator, synchronizer objects
-    // framegen64  fg = framegen64_create();
+    framegen64  fg = framegen64_create();
 
 	int32_t status;
 #ifdef XILINX_PLATFORM

@@ -54,8 +54,8 @@ static uint8_t out_buff[MAX_SIZE_BASE_ADDR];
 #include <string.h>
 #endif
 
-// #include "liquid.h"
-// #include <math.h>
-// #include <assert.h>
+#include "liquid.h"
+#include <math.h>
+#include <assert.h>
 
 #endif // __MAIN_H__
