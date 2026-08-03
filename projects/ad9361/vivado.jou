@@ -1,0 +1,48 @@
+#-----------------------------------------------------------
+# Vivado v2021.1 (64-bit)
+# SW Build 3247384 on Thu Jun 10 19:36:07 MDT 2021
+# IP Build 3246043 on Fri Jun 11 00:30:35 MDT 2021
+# Start of session at: Fri Jul 31 15:42:57 2026
+# Process ID: 80331
+# Current directory: /home/nsv/work/310726/adi/no-OS/projects/ad9361
+# Command line: vivado -mode tcl
+# Log file: /home/nsv/work/310726/adi/no-OS/projects/ad9361/vivado.log
+# Journal file: /home/nsv/work/310726/adi/no-OS/projects/ad9361/vivado.jou
+#-----------------------------------------------------------
+pwd
+glob *.xpr
+cd ../../../hdl/projects/pluto/
+glob *.xpr
+glob *.xpr
+open_project pluto.xpr 
+get_projects 
+get_files -of_objects [get_filesets sources_1] -filter "FILE_TYPE == 'Block Design'"
+get_files *.bd
+get_files system.bd
+set bd [get_files system.bd]
+if {$bd ne ""} {
+     Found Block Design: $bd"puts "
+} else {
+     No Block Design found!"puts "
+}
+if {$bd ne ""} {
+     Found Block Design: $bd"puts "
+} else {
+     No Block Design found!"puts "
+}
+if {$bd ne ""} {
+     Found Block Design: $bd"puts "
+} else {
+     "No Block Design found!"
+}
+if {$bd ne ""} {
+     puts "Found Block Design: $bd"
+} else {
+     puts "No Block Design found!"
+}
+generate_target all $bd
+write_hw_platform -fixed -force -include_bit -file ./system_top.xsa
+ls
+ls -la
+history
+close_project 

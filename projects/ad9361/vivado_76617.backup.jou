@@ -1,0 +1,15 @@
+#-----------------------------------------------------------
+# Vivado v2021.1 (64-bit)
+# SW Build 3247384 on Thu Jun 10 19:36:07 MDT 2021
+# IP Build 3246043 on Fri Jun 11 00:30:35 MDT 2021
+# Start of session at: Fri Jul 31 15:31:49 2026
+# Process ID: 76617
+# Current directory: /home/nsv/work/310726/adi/no-OS/projects/ad9361
+# Command line: vivado
+# Log file: /home/nsv/work/310726/adi/no-OS/projects/ad9361/vivado.log
+# Journal file: /home/nsv/work/310726/adi/no-OS/projects/ad9361/vivado.jou
+#-----------------------------------------------------------
+start_gui
+open_project /home/nsv/work/310726/adi/hdl/projects/pluto/pluto.xpr
+update_compile_order -fileset sources_1
+open_bd_design {/home/nsv/work/310726/adi/hdl/projects/pluto/pluto.srcs/sources_1/bd/system/system.bd}

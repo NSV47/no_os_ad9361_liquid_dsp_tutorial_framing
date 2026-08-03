@@ -9,6 +9,9 @@
 #									       #
 ################################################################################
 
+# ДОБАВЬТЕ ЭТУ СТРОКУ ЗДЕСЬ (в самом начале, до всех определений):
+CFLAGS += -I$(PROJECT)/include
+
 SRCS += $(PROJECT)/src/main.c
 SRCS += $(DRIVERS)/rf-transceiver/ad9361/ad9361_api.c \
 	$(DRIVERS)/rf-transceiver/ad9361/ad9361.c \
@@ -51,6 +54,10 @@ SRCS += $(NO-OS)/util/no_os_fifo.c \
 	$(NO-OS)/iio/iio_app/iio_app.c \
 	$(NO-OS)/util/no_os_circular_buffer.c
 endif
+
+# ДОБАВЬТЕ ЭТУ СТРОКУ:
+# INCS += $(PROJECT)/include/liquid.h
+
 INCS += $(DRIVERS)/rf-transceiver/ad9361/common.h \
 	$(PROJECT)/src/app_config.h
 INCS += $(DRIVERS)/rf-transceiver/ad9361/ad9361.h \
