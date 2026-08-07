@@ -18,7 +18,7 @@ ARCH = $(shell $(call read_file, $(TEMP_DIR)/arch.txt))
 CFLAGS += -DXILINX_PLATFORM						\
 	 -fdata-sections						\
 	 -ffunction-sections 						\
-	 -O2								\
+	 -O0								\
 	 -g3
 # Xilinx's generated linker script path
 LSCRIPT		:= $(BUILD_DIR)/app/src/lscript.ld

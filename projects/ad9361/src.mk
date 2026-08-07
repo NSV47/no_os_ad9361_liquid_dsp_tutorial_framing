@@ -9,10 +9,18 @@
 #									       #
 ################################################################################
 
+# Добавляем путь к liquid-dsp
+LIQUID_PATH = /home/nsv/work/310726/liquid-dsp
+
 # ДОБАВЬТЕ ЭТУ СТРОКУ ЗДЕСЬ (в самом начале, до всех определений):
 CFLAGS += -I$(PROJECT)/include
+CFLAGS += -I$(LIQUID_PATH)/include
+CFLAGS += -I$(LIQUID_PATH)/src
+CFLAGS += -DARM_CPU=1
+CFLAGS += -DLIQUID_USE_COMPLEX_H=1
 
 SRCS += $(PROJECT)/src/main.c
+
 SRCS += $(DRIVERS)/rf-transceiver/ad9361/ad9361_api.c \
 	$(DRIVERS)/rf-transceiver/ad9361/ad9361.c \
 	$(DRIVERS)/rf-transceiver/ad9361/ad9361_conv.c \
@@ -57,6 +65,15 @@ endif
 
 # ДОБАВЬТЕ ЭТУ СТРОКУ:
 # INCS += $(PROJECT)/include/liquid.h
+
+# Указываем статическую библиотеку для линковки
+# Предполагаем, что она собрана и лежит в lib/
+LIQUID_LIB = $(LIQUID_PATH)/build-arm/libliquid.a
+# Добавляем библиотеку в LIB_FLAGS (этот флаг используется в generic.mk)
+LIB_FLAGS += $(LIQUID_LIB)
+
+# ДОБАВЛЯЕМ МАТЕМАТИЧЕСКУЮ БИБЛИОТЕКУ
+LIB_FLAGS += -lm
 
 INCS += $(DRIVERS)/rf-transceiver/ad9361/common.h \
 	$(PROJECT)/src/app_config.h

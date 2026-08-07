@@ -331,7 +331,7 @@ endif
 $(BINARY): $(LIB_TARGETS) $(OBJS) $(ASM_OBJS) $(LSCRIPT)
 	@$(call print,[LD] $(notdir $(OBJS)))
 	$(MUTE) $(CC) $(LSCRIPT_FLAG) $(LDFLAGS) $(LIB_PATHS) -o $(BINARY) $(OBJS) \
-			 $(ASM_OBJS) $(LIB_FLAGS)
+			 $(ASM_OBJS) $(LIB_FLAGS) $(LIBS)
 	$(MUTE) $(MAKE) --no-print-directory post_build
 
 PHONY += run

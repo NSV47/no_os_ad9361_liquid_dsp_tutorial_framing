@@ -853,21 +853,27 @@ int32_t axi_dac_load_custom_data(struct axi_dac *dac,
 				 uint32_t custom_tx_count,
 				 uint32_t address)
 {
+	
 	uint32_t index, index_mem = 0;
 	uint8_t chan;
 	uint8_t num_tx_channels = dac->num_channels / 2;
 
+	printf("axi_dac_load_custom_data().\n");
+	printf("custom_tx_count: %ld.\n", custom_tx_count);
+	printf("num_tx_channels: %d.\n", num_tx_channels);
+	printf("address: 0x%x.\n", address);
+
 	for(index = 0; index < custom_tx_count; index++) {
 		/* Send the same data on all the channels */
 		for (chan = 0; chan < num_tx_channels; chan++) {
-
+			// no_os_mdelay(1);		
 			no_os_axi_io_write(address, index_mem * sizeof(uint32_t),
 					   custom_data_iq[index]);
 
 			index_mem++;
 		}
 	}
-
+	printf("axi_dac_load_custom_data().\n");
 	for (chan = 0; chan < dac->num_channels; chan++) {
 		axi_dac_write(dac, AXI_DAC_REG_DATA_SELECT((chan*2)+0), 0x2);
 		axi_dac_write(dac, AXI_DAC_REG_DATA_SELECT((chan*2)+1), 0x2);
