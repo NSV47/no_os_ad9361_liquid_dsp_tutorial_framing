@@ -534,6 +534,16 @@ void convert_rx_buffer(uint32_t *src, float complex *dst, size_t len) {
     }
 }
 
+void convert_adc_buffer(uint16_t *src, float complex *dst, size_t len) {
+    uint16_t j = 0;
+	for (size_t i = 0; i < len; i+=4) {
+        int16_t i_val = (int16_t)(src[i] & 0xFFFF);
+        int16_t q_val = (int16_t)((src[i+1] >> 16) & 0xFFFF);
+        
+        dst[j++] = ((float)i_val * SCALE) + I * ((float)q_val * SCALE);
+    }
+}
+
 /***************************************************************************//**
  * @brief main
 *******************************************************************************/
@@ -610,6 +620,7 @@ int main(void)
 	}
 
 	float complex *rx_samples = (float complex*)malloc(1440 * sizeof(float complex));
+	float complex *rx1_samples = (float complex*)malloc((ADC_BUFFER_SAMPLES * ADC_CHANNELS) * sizeof(float complex));
 	convert_rx_buffer(frame_buffer, rx_samples, 1440);
 
 	for (size_t i = 0; i < 10; i++) {
@@ -1048,19 +1059,58 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 			}
 		} else {
 		#endif
+			bool flag = true;
 			while(1) {
-				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_RX);
-				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-				printf("SPI control - RX: %s\n",
-				       ensm_mode == ENSM_MODE_RX ? "OK" : "Error");
-				no_os_mdelay(1000);
+				if(flag){
+					flag = false;
+					ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_RX);
+					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
+				}
 
+				/* Read the data from the ADC DMA. */
+				axi_dmac_transfer_start(rx_dmac, &read_transfer);
+
+				/* Wait until transfer finishes */
+				status = axi_dmac_transfer_wait_completion(rx_dmac, 500);
+				if(status < 0)
+					return status;
+
+				// uint16_t adc_buffer[ADC_BUFFER_SAMPLES * ADC_CHANNELS] __attribute__ ((aligned));
+
+				convert_adc_buffer(adc_buffer, rx1_samples, (ADC_BUFFER_SAMPLES * ADC_CHANNELS));
+			#if 0
+				for (size_t i = 0; i < 10; i++) {
+					printf("%3zu : %+12.8f + j*%+12.8f\n", 
+						i, crealf(rx_samples[i]), cimagf(rx_samples[i]));
+				}
+			#endif
+				// execute synchronizer and receive the entire frame at once
+				framesync64_execute(fs, rx1_samples, (ADC_BUFFER_SAMPLES * ADC_CHANNELS));
+
+					// printf("SPI control - RX: %s\n", ensm_mode == ENSM_MODE_RX ? "OK" : "Error");
+				// no_os_mdelay(1000);
+			#if 0
+				if(flag){
+					flag = false;
+					struct rf_rssi ch0;
+					struct rf_rssi ch1;
+
+					ad9361_get_rx_rssi(ad9361_phy, 0, &ch0);
+					ad9361_get_rx_rssi(ad9361_phy, 1, &ch1);
+		//			printf("ch0: %lu %lu %lu %ld %d\n", ch0.ant, ch0.symbol, ch0.preamble, ch0.multiplier, ch0.duration);
+		//			printf("ch1: %lu %lu %lu %ld %d\n", ch1.ant, ch1.symbol, ch1.preamble, ch1.multiplier, ch1.duration);
+					printf("rssi: %lu\n", ch0.symbol);
+				}
+			#endif
+			#if 0
 				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_ALERT);
 				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
 				printf("SPI control - Alert: %s\n",
 				       ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
+				flag = true;
 				no_os_mdelay(1000);
-				
+			#endif
+			#if 0	
 				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_TX);
 				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
 				printf("SPI control - TX: %s\n",
@@ -1072,6 +1122,7 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 				printf("SPI control - Alert: %s\n",
 				       ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
 				no_os_mdelay(1000);
+			#endif
 			}
 		}
 	}
@@ -1080,6 +1131,7 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 	// Освобождение памяти
 	free(frame_buffer);
 	free(rx_samples);
+	free(rx1_samples);
 
 	// destroy objects
     framegen64_destroy(fg);
