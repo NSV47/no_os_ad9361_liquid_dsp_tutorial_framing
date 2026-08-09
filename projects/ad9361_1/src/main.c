@@ -97,7 +97,8 @@ static uint8_t out_buff[MAX_SIZE_BASE_ADDR];
 /******************************************************************************/
 
 #if defined(DAC_DMA_EXAMPLE) || defined(IIO_SUPPORT)
-uint32_t dac_buffer[DAC_BUFFER_SAMPLES] __attribute__ ((aligned));
+// uint32_t dac_buffer[DAC_BUFFER_SAMPLES] __attribute__ ((aligned));
+uint32_t dac_buffer[LIQUID_FRAME64_LEN] __attribute__ ((aligned));
 uint16_t adc_buffer[ADC_BUFFER_SAMPLES * ADC_CHANNELS] __attribute__ ((
 			aligned));
 #endif
@@ -207,8 +208,8 @@ AD9361_InitParam default_init_param = {
 	0,		//ensm_enable_pin_pulse_mode_enable *** adi,ensm-enable-pin-pulse-mode-enable
 	0,		//ensm_enable_txnrx_control_enable *** adi,ensm-enable-txnrx-control-enable
 	/* LO Control */
-	2400000000UL,	//rx_synthesizer_frequency_hz *** adi,rx-synthesizer-frequency-hz
-	2400000000UL,	//tx_synthesizer_frequency_hz *** adi,tx-synthesizer-frequency-hz
+	433920000UL,	//rx_synthesizer_frequency_hz *** adi,rx-synthesizer-frequency-hz
+	433920000UL,	//tx_synthesizer_frequency_hz *** adi,tx-synthesizer-frequency-hz
 	1,				//tx_lo_powerdown_managed_enable *** adi,tx-lo-powerdown-managed-enable
 	/* Rate & BW Control */
 	{983040000, 245760000, 122880000, 61440000, 30720000, 30720000},// rx_path_clock_frequencies[6] *** adi,rx-path-clock-frequencies
@@ -670,9 +671,8 @@ int main(void)
 	extern const uint32_t sine_lut_iq[1024];
 	axi_dac_set_datasel(ad9361_phy->tx_dac, -1, AXI_DAC_DATA_SEL_DMA);
 	printf("test1.\n");
-	axi_dac_load_custom_data(ad9361_phy->tx_dac, sine_lut_iq,
-				 NO_OS_ARRAY_SIZE(sine_lut_iq),
-				 (uintptr_t)dac_buffer);
+	// axi_dac_load_custom_data(ad9361_phy->tx_dac, sine_lut_iq, NO_OS_ARRAY_SIZE(sine_lut_iq), (uintptr_t)dac_buffer);
+	axi_dac_load_custom_data(ad9361_phy->tx_dac, frame_buffer, NO_OS_ARRAY_SIZE(frame_buffer), (uintptr_t)dac_buffer);
 	printf("test2.\n");
 #ifdef XILINX_PLATFORM
 	Xil_DCacheFlush();
@@ -764,11 +764,12 @@ int main(void)
 	
 	struct axi_dma_transfer transfer = {
 		// Number of bytes to write/read
-		.size = sizeof(sine_lut_iq),
+		// .size = sizeof(sine_lut_iq),
+		.size = sizeof(frame_buffer),
 		// Transfer done flag
 		.transfer_done = 0,
 		// Signal transfer mode
-		.cyclic = CYCLIC,
+		.cyclic = CYCLIC, // CYCLIC
 		// Address of data source
 		.src_addr = (uintptr_t)dac_buffer,
 		// Address of data destination
@@ -779,7 +780,8 @@ int main(void)
 	axi_dmac_transfer_start(tx_dmac, &transfer);
 
 	/* Flush cache data. */
-	Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
+	// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
+	Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(frame_buffer));
 
 	no_os_mdelay(1000);
 
@@ -919,7 +921,27 @@ int main(void)
 #endif // IIO_SUPPORT
 
 	printf("Done.\n");
-
+//--------------------------------------------------------------------------------------------------
+status = ad9361_set_rx_sampling_freq(ad9361_phy, 3200000UL);
+if(status != 0){
+	printf("set_rx_sampling_freq: ERROR!\n");
+}
+//--------------------------------------------------------------------------------------------------
+uint32_t sampling_freq_hz_rx=777;
+ad9361_get_rx_sampling_freq(ad9361_phy, &sampling_freq_hz_rx);
+printf("sampling_freq_hz_rx: %lu\n", sampling_freq_hz_rx);
+//--------------------------------------------------------------------------------------------------
+status = ad9361_set_rx_rf_bandwidth(ad9361_phy, 3200000UL);
+if(status != 0){
+	printf("set_rx_rf_bandwidth: ERROR!\n");
+}
+//--------------------------------------------------------------------------------------------------
+uint32_t bandwidth_hz_rx=77;
+ad9361_get_rx_rf_bandwidth(ad9361_phy, &bandwidth_hz_rx);
+printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
+//--------------------------------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------
 #ifdef TDD_SWITCH_STATE_EXAMPLE
 	uint32_t ensm_mode;
 	struct no_os_gpio_init_param  gpio_init = {
@@ -1038,7 +1060,7 @@ int main(void)
 				printf("SPI control - Alert: %s\n",
 				       ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
 				no_os_mdelay(1000);
-
+				
 				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_TX);
 				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
 				printf("SPI control - TX: %s\n",
@@ -1054,6 +1076,10 @@ int main(void)
 		}
 	}
 #endif
+
+	// Освобождение памяти
+	free(frame_buffer);
+	free(rx_samples);
 
 	// destroy objects
     framegen64_destroy(fg);
