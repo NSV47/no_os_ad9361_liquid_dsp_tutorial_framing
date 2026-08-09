@@ -521,6 +521,18 @@ static int mycallback(unsigned char *  _header,
     return 0;
 }
 
+static const float SCALE = 1.0f / 32767.0f;
+
+void convert_rx_buffer(uint32_t *src, float complex *dst, size_t len) {
+    for (size_t i = 0; i < len; i++) {
+        int16_t i_val = (int16_t)(src[i] & 0xFFFF);
+        int16_t q_val = (int16_t)((src[i] >> 16) & 0xFFFF);
+        
+        dst[i] = ((float)i_val * SCALE) + 
+                 I * ((float)q_val * SCALE);
+    }
+}
+
 /***************************************************************************//**
  * @brief main
 *******************************************************************************/
@@ -595,6 +607,18 @@ int main(void)
 		printf("%3u : %6d + j*%6d  (float: %+8.6f + j*%+8.6f)\n", 
 			i, i_val, q_val, i_float, q_float);
 	}
+
+	float complex *rx_samples = (float complex*)malloc(1440 * sizeof(float complex));
+	convert_rx_buffer(frame_buffer, rx_samples, 1440);
+
+	for (size_t i = 0; i < 10; i++) {
+		printf("%3zu : %+12.8f + j*%+12.8f\n", 
+			i, crealf(rx_samples[i]), cimagf(rx_samples[i]));
+	}
+
+	// execute synchronizer and receive the entire frame at once
+    framesync64_execute(fs, rx_samples, buf_len);
+
 	#endif
 	int32_t status;
 #ifdef XILINX_PLATFORM
