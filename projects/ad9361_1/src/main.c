@@ -566,75 +566,24 @@ int main(void)
 	default_init_param.spi_param.platform_ops = &xil_spi_ops;
 #endif
 
-#ifdef ALTERA_PLATFORM
-	default_init_param.spi_param.platform_ops = &altera_spi_ops;
-
-	if (altera_bridge_init()) {
-		printf("Altera Bridge Init Error!\n");
-		return -1;
-	}
-#endif
-
 	// NOTE: The user has to choose the GPIO numbers according to desired
 	// carrier board.
 	default_init_param.gpio_resetb.number = GPIO_RESET_PIN;
 
-#ifdef FMCOMMS5
-	default_init_param.gpio_sync.number = GPIO_SYNC_PIN;
-	default_init_param.gpio_cal_sw1.number = GPIO_CAL_SW1_PIN;
-	default_init_param.gpio_cal_sw2.number = GPIO_CAL_SW2_PIN;
-	default_init_param.rx1rx2_phase_inversion_en = 1;
-#else
 	default_init_param.gpio_sync.number = -1;
 	default_init_param.gpio_cal_sw1.number = -1;
 	default_init_param.gpio_cal_sw2.number = -1;
-#endif
 
 	if (AD9364_DEVICE)
 		default_init_param.dev_sel = ID_AD9364;
 	if (AD9363A_DEVICE)
 		default_init_param.dev_sel = ID_AD9363A;
 
-#if defined FMCOMMS5 || defined ADI_RF_SOM || defined ADI_RF_SOM_CMOS
-	default_init_param.xo_disable_use_ext_refclk_enable = 1;
-#endif
-
-#ifdef ADI_RF_SOM_CMOS
-	default_init_param.swap_ports_enable = 1;
-	default_init_param.lvds_mode_enable = 0;
-	default_init_param.lvds_rx_onchip_termination_enable = 0;
-	default_init_param.full_port_enable = 1;
-	default_init_param.digital_interface_tune_fir_disable = 1;
-#endif
-
 	ad9361_init(&ad9361_phy, &default_init_param);
 	
 	ad9361_set_tx_fir_config(ad9361_phy, tx_fir_config);
 	ad9361_set_rx_fir_config(ad9361_phy, rx_fir_config);
 
-#ifdef FMCOMMS5
-#ifdef LINUX_PLATFORM
-	gpio_init(default_init_param.gpio_sync);
-#endif
-	default_init_param.spi_param.chip_select = SPI_CS_2;
-	default_init_param.gpio_resetb.number = GPIO_RESET_PIN_2;
-#ifdef LINUX_PLATFORM
-	gpio_init(default_init_param.gpio_resetb);
-#endif
-	default_init_param.gpio_sync.number = -1;
-	default_init_param.gpio_cal_sw1.number = -1;
-	default_init_param.gpio_cal_sw2.number = -1;
-	default_init_param.rx_synthesizer_frequency_hz = 2300000000UL;
-	default_init_param.tx_synthesizer_frequency_hz = 2300000000UL;
-
-	rx_adc_init.base = AD9361_RX_1_BASEADDR;
-	tx_dac_init.base = AD9361_TX_1_BASEADDR;
-
-	ad9361_init(&ad9361_phy_b, &default_init_param);
-
-	ad9361_set_tx_fir_config(ad9361_phy_b, tx_fir_config);
-	ad9361_set_rx_fir_config(ad9361_phy_b, rx_fir_config);
-#endif
 	status = axi_dmac_init(&tx_dmac, &tx_dmac_init);
 	if (status < 0) {
 		printf("axi_dmac_init tx init error: %"PRIi32"\n", status);
@@ -652,10 +601,6 @@ int main(void)
 #ifndef AXI_ADC_NOT_PRESENT
 #if defined XILINX_PLATFORM || defined LINUX_PLATFORM || defined ALTERA_PLATFORM
 #ifdef DAC_DMA_EXAMPLE
-#ifdef FMCOMMS5
-	axi_dac_init(&ad9361_phy->tx_dac, &tx_dac_init);
-	axi_dac_set_datasel(ad9361_phy_b->tx_dac, -1, AXI_DAC_DATA_SEL_DMA);
-#endif
 	
 	axi_dac_init(&ad9361_phy->tx_dac, &tx_dac_init);
 	axi_adc_init(&ad9361_phy->rx_adc, &rx_adc_init);
@@ -668,22 +613,13 @@ int main(void)
 				 (uintptr_t)dac_buffer);
 	printf("test2.\n");
 #ifdef XILINX_PLATFORM
-	
 	Xil_DCacheFlush();
 #endif
 #else
-#ifdef FMCOMMS5
-	axi_dac_init(&ad9361_phy_b->tx_dac, &tx_dac_init);
-	axi_dac_set_datasel(ad9361_phy_b->tx_dac, -1, AXI_DAC_DATA_SEL_DDS);
-#endif
 	axi_dac_init(&ad9361_phy->tx_dac, &tx_dac_init);
 	axi_dac_set_datasel(ad9361_phy->tx_dac, -1, AXI_DAC_DATA_SEL_DDS);
 #endif
 #endif
-#endif
-
-#ifdef FMCOMMS5
-	ad9361_do_mcs(ad9361_phy, ad9361_phy_b);
 #endif
 	
 #ifndef AXI_ADC_NOT_PRESENT
@@ -763,33 +699,6 @@ int main(void)
 	if(status < 0)
 		return status;
 #endif
-
-#ifdef FMCOMMS5
-	struct axi_dma_transfer transfer = {
-		// Number of bytes to write/read
-		.size = samples * AD9361_ADC_DAC_BYTES_PER_SAMPLE *
-		(ad9361_phy_b->tx_dac->num_channels + ad9361_phy->tx_dac->num_channels),
-		// Transfer done flag
-		.transfer_done = 0,
-		// Signal transfer mode
-		.cyclic = CYCLIC,
-		// Address of data source
-		.src_addr = (uintptr_t)DAC_DDR_BASEADDR,
-		// Address of data destination
-		.dest_addr = 0
-	};
-
-	/* Transfer the data. */
-	axi_dmac_transfer_start(tx_dmac, &transfer);
-
-	/* Flush cache data. */
-	Xil_DCacheInvalidateRange((uintptr_t)DAC_DDR_BASEADDR,
-				  samples * AD9361_ADC_DAC_BYTES_PER_SAMPLE *
-				  (ad9361_phy_b->tx_dac->num_channels + ad9361_phy->tx_dac->num_channels));
-
-	no_os_mdelay(1000);
-
-#else
 	
 	struct axi_dma_transfer transfer = {
 		// Number of bytes to write/read
@@ -811,31 +720,9 @@ int main(void)
 	Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
 
 	no_os_mdelay(1000);
-#endif
-#endif
-#ifdef FMCOMMS5
-	struct axi_dma_transfer read_transfer = {
-		// Number of bytes to write/read
-		.size = samples * AD9361_ADC_DAC_BYTES_PER_SAMPLE *
-		(ad9361_phy_b->rx_adc->num_channels + ad9361_phy->rx_adc->num_channels),
-		// Transfer done flag
-		.transfer_done = 0,
-		// Signal transfer mode
-		.cyclic = NO,
-		// Address of data source
-		.src_addr = 0,
-		// Address of data destination
-		.dest_addr = (uintptr_t)ADC_DDR_BASEADDR
-	};
 
-	/* Read the data from the ADC DMA. */
-	axi_dmac_transfer_start(rx_dmac, &read_transfer);
+#endif
 
-	/* Wait until transfer finishes */
-	status = axi_dmac_transfer_wait_completion(rx_dmac, 500);
-	if(status < 0)
-		return status;
-#else
 	struct axi_dma_transfer read_transfer = {
 		// Number of bytes to write/read
 		.size = sizeof(adc_buffer),
@@ -856,16 +743,11 @@ int main(void)
 	status = axi_dmac_transfer_wait_completion(rx_dmac, 500);
 	if(status < 0)
 		return status;
-#endif
+
 #ifdef XILINX_PLATFORM
-#ifdef FMCOMMS5
-	Xil_DCacheInvalidateRange(ADC_DDR_BASEADDR,
-				  samples * AD9361_ADC_DAC_BYTES_PER_SAMPLE * (ad9361_phy_b->rx_adc->num_channels
-						  +
-						  ad9361_phy->rx_adc->num_channels));
-#else
+
 	Xil_DCacheInvalidateRange((uintptr_t)adc_buffer, sizeof(adc_buffer));
-#endif
+
 	printf("DAC_DMA_EXAMPLE: address=%#lx samples=%lu channels=%u bits=%lu\n",
 	       (uintptr_t)adc_buffer, NO_OS_ARRAY_SIZE(adc_buffer), rx_adc_init.num_channels,
 	       8 * sizeof(adc_buffer[0]));
@@ -1118,21 +1000,10 @@ int main(void)
 	printf("done.\n");
 
 	ad9361_remove(ad9361_phy);
-	
-#ifdef FMCOMMS5
-	ad9361_remove(ad9361_phy_b);
-#endif
 
 #ifdef XILINX_PLATFORM
 	Xil_DCacheDisable();
 	Xil_ICacheDisable();
-#endif
-
-#ifdef ALTERA_PLATFORM
-	if (altera_bridge_uninit()) {
-		printf("Altera Bridge Uninit Error!\n");
-		return -1;
-	}
 #endif
 
 	return 0;
