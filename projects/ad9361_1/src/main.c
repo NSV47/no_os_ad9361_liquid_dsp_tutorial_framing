@@ -1085,7 +1085,7 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 				}
 			#endif
 				// execute synchronizer and receive the entire frame at once
-				framesync64_execute(fs, rx1_samples, (ADC_BUFFER_SAMPLES * ADC_CHANNELS));
+				framesync64_execute(fs, rx1_samples, (ADC_BUFFER_SAMPLES * ADC_CHANNELS)/2); // делю на 2, потому что не привожу данные с второго канала ацп к float
 
 					// printf("SPI control - RX: %s\n", ensm_mode == ENSM_MODE_RX ? "OK" : "Error");
 				// no_os_mdelay(1000);
