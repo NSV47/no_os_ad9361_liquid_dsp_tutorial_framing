@@ -96,6 +96,8 @@ static uint8_t out_buff[MAX_SIZE_BASE_ADDR];
 /************************ Variables Definitions *******************************/
 /******************************************************************************/
 
+#define FRAME_LEN LIQUID_FRAME64_LEN  // 1440
+
 #if defined(DAC_DMA_EXAMPLE) || defined(IIO_SUPPORT)
 // uint32_t dac_buffer[DAC_BUFFER_SAMPLES] __attribute__ ((aligned));
 uint32_t dac_buffer[LIQUID_FRAME64_LEN] __attribute__ ((aligned));
@@ -575,7 +577,7 @@ int main(void)
 	uint32_t *frame_buffer = (uint32_t*)malloc(buf_len * sizeof(uint32_t));
 	if (!frame_buffer) {
 		// обработка ошибки
-		printf("Error frame_buffer\n");
+		printf("Error allocating frame_buffer\n");
 		return -1;
 	}
 
@@ -672,7 +674,8 @@ int main(void)
 	axi_dac_set_datasel(ad9361_phy->tx_dac, -1, AXI_DAC_DATA_SEL_DMA);
 	printf("test1.\n");
 	// axi_dac_load_custom_data(ad9361_phy->tx_dac, sine_lut_iq, NO_OS_ARRAY_SIZE(sine_lut_iq), (uintptr_t)dac_buffer);
-	axi_dac_load_custom_data(ad9361_phy->tx_dac, frame_buffer, NO_OS_ARRAY_SIZE(frame_buffer), (uintptr_t)dac_buffer);
+	// memcpy(dac_buffer, frame_buffer, FRAME_LEN * sizeof(uint32_t));
+	axi_dac_load_custom_data(ad9361_phy->tx_dac, frame_buffer, FRAME_LEN, (uintptr_t)frame_buffer);
 	printf("test2.\n");
 #ifdef XILINX_PLATFORM
 	Xil_DCacheFlush();
@@ -765,13 +768,13 @@ int main(void)
 	struct axi_dma_transfer transfer = {
 		// Number of bytes to write/read
 		// .size = sizeof(sine_lut_iq),
-		.size = sizeof(frame_buffer),
+		.size = FRAME_LEN * sizeof(uint32_t),
 		// Transfer done flag
 		.transfer_done = 0,
 		// Signal transfer mode
 		.cyclic = CYCLIC, // CYCLIC
 		// Address of data source
-		.src_addr = (uintptr_t)dac_buffer,
+		.src_addr = (uintptr_t)frame_buffer,
 		// Address of data destination
 		.dest_addr = 0
 	};
@@ -781,7 +784,7 @@ int main(void)
 
 	/* Flush cache data. */
 	// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
-	Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(frame_buffer));
+	Xil_DCacheInvalidateRange((uintptr_t)frame_buffer,FRAME_LEN * sizeof(uint32_t));
 
 	no_os_mdelay(1000);
 
