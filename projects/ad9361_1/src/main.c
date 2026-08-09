@@ -940,6 +940,30 @@ uint32_t bandwidth_hz_rx=77;
 ad9361_get_rx_rf_bandwidth(ad9361_phy, &bandwidth_hz_rx);
 printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 //--------------------------------------------------------------------------------------------------
+#if 1
+status = ad9361_set_tx_sampling_freq(ad9361_phy, 3.2E6); // 2.45E6
+if(status != 0){
+	printf("ad9361_set_tx_sampling_freq: ERROR!\n");
+}
+#endif
+//--------------------------------------------------------------------------------------------------
+#if 1
+uint32_t sampling_freq_hz_tx=777;
+ad9361_get_tx_sampling_freq(ad9361_phy, &sampling_freq_hz_tx);
+printf("sampling_freq_hz_tx: %lu\n", sampling_freq_hz_tx);
+#endif
+//--------------------------------------------------------------------------------------------------
+#if 1
+status = ad9361_set_tx_rf_bandwidth(ad9361_phy, 3.2E+6); // 2.45E+6
+if(status != 0){
+	printf("ad9361_set_tx_rf_bandwidth: ERROR!\n");
+}
+#endif
+//--------------------------------------------------------------------------------------------------
+uint32_t bandwidth_hz_tx=777;
+ad9361_get_tx_rf_bandwidth(ad9361_phy, &bandwidth_hz_tx);
+printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
+//--------------------------------------------------------------------------------------------------
 //--------------------------------------------------------------------------------------------------
 //--------------------------------------------------------------------------------------------------
 #ifdef TDD_SWITCH_STATE_EXAMPLE
