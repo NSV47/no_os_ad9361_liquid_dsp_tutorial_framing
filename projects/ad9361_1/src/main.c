@@ -620,7 +620,7 @@ int main(void)
 	}
 
 	float complex *rx_samples = (float complex*)malloc(1440 * sizeof(float complex));
-	float complex *rx1_samples = (float complex*)malloc((ADC_BUFFER_SAMPLES * ADC_CHANNELS) * sizeof(float complex));
+	float complex *rx1_samples = (float complex*)malloc(((ADC_BUFFER_SAMPLES * ADC_CHANNELS)/2) * sizeof(float complex));
 	convert_rx_buffer(frame_buffer, rx_samples, 1440);
 
 	for (size_t i = 0; i < 10; i++) {
