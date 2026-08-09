@@ -922,10 +922,12 @@ int main(void)
 
 	printf("Done.\n");
 //--------------------------------------------------------------------------------------------------
+#if 0
 status = ad9361_set_rx_sampling_freq(ad9361_phy, 3200000UL);
 if(status != 0){
 	printf("set_rx_sampling_freq: ERROR!\n");
 }
+#endif
 //--------------------------------------------------------------------------------------------------
 uint32_t sampling_freq_hz_rx=777;
 ad9361_get_rx_sampling_freq(ad9361_phy, &sampling_freq_hz_rx);
@@ -940,7 +942,7 @@ uint32_t bandwidth_hz_rx=77;
 ad9361_get_rx_rf_bandwidth(ad9361_phy, &bandwidth_hz_rx);
 printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 //--------------------------------------------------------------------------------------------------
-#if 1
+#if 0
 status = ad9361_set_tx_sampling_freq(ad9361_phy, 3.2E6); // 2.45E6
 if(status != 0){
 	printf("ad9361_set_tx_sampling_freq: ERROR!\n");
@@ -1072,30 +1074,59 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 			}
 		} else {
 		#endif
+			bool flag=true;
 			while(1) {
+			#if 0
 				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_RX);
 				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
 				printf("SPI control - RX: %s\n",
 				       ensm_mode == ENSM_MODE_RX ? "OK" : "Error");
 				no_os_mdelay(1000);
+			#endif
 
+			if(flag){
+				flag =false;
 				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_ALERT);
 				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
 				printf("SPI control - Alert: %s\n",
 				       ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
 				no_os_mdelay(1000);
-				
+				//--------------------------------------------------------------------------------------------------
+			#if 1
+				status = ad9361_set_tx_sampling_freq(ad9361_phy, 3.2E6); // 2.45E6
+				if(status != 0){
+					printf("ad9361_set_tx_sampling_freq: ERROR!\n");
+				}
+			#endif
+				//--------------------------------------------------------------------------------------------------
+			#if 1
+				uint32_t sampling_freq_hz_tx=777;
+				ad9361_get_tx_sampling_freq(ad9361_phy, &sampling_freq_hz_tx);
+				printf("sampling_freq_hz_tx: %lu\n", sampling_freq_hz_tx);
+			#endif
+				//--------------------------------------------------------------------------------------------------
+			#if 1
 				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_TX);
 				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
 				printf("SPI control - TX: %s\n",
-				       ensm_mode == ENSM_MODE_TX ? "OK" : "Error");
+						ensm_mode == ENSM_MODE_TX ? "OK" : "Error");
 				no_os_mdelay(1000);
-
-				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_ALERT);
-				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-				printf("SPI control - Alert: %s\n",
-				       ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
-				no_os_mdelay(1000);
+			#endif
+			}
+		#if 0
+			ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_TX);
+			ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
+			printf("SPI control - TX: %s\n",
+					ensm_mode == ENSM_MODE_TX ? "OK" : "Error");
+			no_os_mdelay(1000);
+		#endif
+		#if 0		
+			ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_ALERT);
+			ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
+			printf("SPI control - Alert: %s\n",
+					ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
+			no_os_mdelay(1000);
+		#endif
 			}
 		}
 	}
