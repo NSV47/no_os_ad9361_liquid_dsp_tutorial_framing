@@ -222,7 +222,7 @@ AD9361_InitParam default_init_param = {
 	0,		//rx_rf_port_input_select *** adi,rx-rf-port-input-select
 	0,		//tx_rf_port_input_select *** adi,tx-rf-port-input-select
 	/* TX Attenuation Control */
-	3000,	//tx_attenuation_mdB *** adi,tx-attenuation-mdB                             // 10000
+	10000,	//tx_attenuation_mdB *** adi,tx-attenuation-mdB                             // 10000
 	0,		//update_tx_gain_in_alert_enable *** adi,update-tx-gain-in-alert-enable
 	/* Reference Clock Control */
 	0,		//xo_disable_use_ext_refclk_enable *** adi,xo-disable-use-ext-refclk-enable
@@ -785,7 +785,7 @@ int main(void)
 		// Transfer done flag
 		.transfer_done = 0,
 		// Signal transfer mode
-		.cyclic = CYCLIC, // CYCLIC
+		.cyclic = NO, // CYCLIC
 		// Address of data source
 		.src_addr = (uintptr_t)dac_buffer,
 		// Address of data destination
@@ -808,11 +808,11 @@ int main(void)
 	printf("=====================\n");
 
 	/* Transfer the data. */
-	axi_dmac_transfer_start(tx_dmac, &transfer);
+	// axi_dmac_transfer_start(tx_dmac, &transfer);
 
 	/* Flush cache data. */
 	// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
-	Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
+	// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
 
 	no_os_mdelay(1000);
 
@@ -1106,6 +1106,7 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 		} else {
 		#endif
 			bool flag=true;
+			// uint16_t i = 1;
 			while(1) {
 			#if 0
 				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_RX);
@@ -1117,11 +1118,15 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 
 			if(flag){
 				flag =false;
-				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_ALERT);
 				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-				printf("SPI control - Alert: %s\n",
-				       ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
-				no_os_mdelay(1000);
+				if(ensm_mode != ENSM_MODE_ALERT){
+
+					ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_ALERT);
+					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
+					printf("SPI control - Alert: %s\n",
+						ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
+					no_os_mdelay(1000);
+				}
 				//--------------------------------------------------------------------------------------------------
 			#if 1
 				status = ad9361_set_tx_sampling_freq(ad9361_phy, 3.2E6); // 2.45E6
@@ -1136,13 +1141,41 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 				printf("sampling_freq_hz_tx: %lu\n", sampling_freq_hz_tx);
 			#endif
 				//--------------------------------------------------------------------------------------------------
+			
 			#if 1
 				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_TX);
 				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
 				printf("SPI control - TX: %s\n",
 						ensm_mode == ENSM_MODE_TX ? "OK" : "Error");
-				no_os_mdelay(1000);
+				no_os_mdelay(1);
+			#endif	
+
+				Xil_DCacheFlush();
+
+				/* Transfer the data. */
+				axi_dmac_transfer_start(tx_dmac, &transfer);
+
+				/* Flush cache data. */
+				// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
+				Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
+			
+				no_os_mdelay(10);
+			#if 0	
+				status = axi_dmac_transfer_wait_completion(tx_dmac, 1000);
+				// if (status != 0) {
+				// 	printf("Ошибка DMA!\n");
+        		// 	return -1;
+				// }
 			#endif
+			
+			#if 1		
+				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_ALERT);
+				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
+				printf("SPI control - Alert: %s\n",
+						ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
+				no_os_mdelay(1000);
+				flag =true;
+			#endif	
 			}
 		#if 0
 			ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_TX);
