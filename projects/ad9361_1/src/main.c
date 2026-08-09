@@ -538,7 +538,7 @@ void convert_adc_buffer(uint16_t *src, float complex *dst, size_t len) {
     uint16_t j = 0;
 	for (size_t i = 0; i < len; i+=4) {
         int16_t i_val = (int16_t)(src[i] & 0xFFFF);
-        int16_t q_val = (int16_t)((src[i+1] >> 16) & 0xFFFF);
+        int16_t q_val = (int16_t)(src[i+1] & 0xFFFF);
         
         dst[j++] = ((float)i_val * SCALE) + I * ((float)q_val * SCALE);
     }
@@ -933,10 +933,12 @@ int main(void)
 
 	printf("Done.\n");
 //--------------------------------------------------------------------------------------------------
+#if 0
 status = ad9361_set_rx_sampling_freq(ad9361_phy, 3200000UL);
 if(status != 0){
 	printf("set_rx_sampling_freq: ERROR!\n");
 }
+#endif
 //--------------------------------------------------------------------------------------------------
 uint32_t sampling_freq_hz_rx=777;
 ad9361_get_rx_sampling_freq(ad9361_phy, &sampling_freq_hz_rx);
@@ -1060,11 +1062,44 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 		} else {
 		#endif
 			bool flag = true;
+			bool flag2 = true;
+			bool flag3 = true;
 			while(1) {
 				if(flag){
 					flag = false;
+				#if 1
+					ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_ALERT);
+					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
+					printf("SPI control - Alert: %s\n",
+						ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
+					no_os_mdelay(1000);
+				#endif	
+					//--------------------------------------------------------------------------------------------------
+				#if 1
+					status = ad9361_set_rx_sampling_freq(ad9361_phy, 3200000UL);
+					if(status != 0){
+						printf("set_rx_sampling_freq: ERROR!\n");
+					}
+				#endif
+					//--------------------------------------------------------------------------------------------------
+					//--------------------------------------------------------------------------------------------------
+					uint32_t sampling_freq_hz_rx=777;
+					ad9361_get_rx_sampling_freq(ad9361_phy, &sampling_freq_hz_rx);
+					printf("sampling_freq_hz_rx: %lu\n", sampling_freq_hz_rx);
+					//--------------------------------------------------------------------------------------------------
+					no_os_mdelay(1000);
 					ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_RX);
 					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
+					printf("SPI control - RX: %s\n", 
+						ensm_mode == ENSM_MODE_RX ? "OK" : "Error");
+					no_os_mdelay(1000);
+
+					int32_t gain_db_0=77;
+					int32_t gain_db_1=77;
+					ad9361_get_rx_rf_gain(ad9361_phy, 0, &gain_db_0);
+					ad9361_get_rx_rf_gain(ad9361_phy, 1, &gain_db_1);
+					printf("gain_db_0: %lu\n", gain_db_0);
+		//			printf("gain_db_1: %lu\n", gain_db_1);
 				}
 
 				/* Read the data from the ADC DMA. */
@@ -1078,8 +1113,19 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 				Xil_DCacheInvalidateRange((uintptr_t)adc_buffer, sizeof(adc_buffer));
 
 				// uint16_t adc_buffer[ADC_BUFFER_SAMPLES * ADC_CHANNELS] __attribute__ ((aligned));
-
+				if(flag2){	
+					flag2=false;
+					for (size_t i = 0; i < 40; i+=4) {
+						printf("%3zu : %d + j*%d\n", 
+							i, adc_buffer[i], adc_buffer[i+1]);
+					}
+				}	
 				convert_adc_buffer(adc_buffer, rx1_samples, (ADC_BUFFER_SAMPLES * ADC_CHANNELS));
+				if(flag3){	
+					flag3=false;
+					for (i=0; i<10; i++)
+        				printf("%3u : %12.8f + j*%12.8f\n", i, crealf(rx1_samples[i]), cimagf(rx1_samples[i]));	
+				}
 			#if 0
 				for (size_t i = 0; i < 10; i++) {
 					printf("%3zu : %+12.8f + j*%+12.8f\n", 
@@ -1089,8 +1135,6 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 				// execute synchronizer and receive the entire frame at once
 				framesync64_execute(fs, rx1_samples, (ADC_BUFFER_SAMPLES * ADC_CHANNELS)/2); // делю на 2, потому что не привожу данные с второго канала ацп к float
 
-					// printf("SPI control - RX: %s\n", ensm_mode == ENSM_MODE_RX ? "OK" : "Error");
-				// no_os_mdelay(1000);
 			#if 0
 				if(flag){
 					flag = false;
