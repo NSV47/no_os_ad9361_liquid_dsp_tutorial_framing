@@ -1074,6 +1074,8 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 				status = axi_dmac_transfer_wait_completion(rx_dmac, 500);
 				if(status < 0)
 					return status;
+				
+				Xil_DCacheInvalidateRange((uintptr_t)adc_buffer, sizeof(adc_buffer));
 
 				// uint16_t adc_buffer[ADC_BUFFER_SAMPLES * ADC_CHANNELS] __attribute__ ((aligned));
 
