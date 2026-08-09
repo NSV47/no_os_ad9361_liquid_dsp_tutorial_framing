@@ -557,7 +557,45 @@ int main(void)
 
 	// execute synchronizer and receive the entire frame at once
     framesync64_execute(fs, buf, buf_len);
+	#if 1
+	// выделяем память для DMA (убедитесь, что это согласовано с кешем)
+	uint32_t *frame_buffer = (uint32_t*)malloc(buf_len * sizeof(uint32_t));
+	if (!frame_buffer) {
+		// обработка ошибки
+		printf("Error frame_buffer\n");
+		return -1;
+	}
 
+	// преобразуем данные
+	for (i = 0; i < buf_len; i++) {
+		// Масштабируем и квантуем
+		int16_t i_val = (int16_t)(crealf(buf[i]) * 32767.0f);
+		int16_t q_val = (int16_t)(cimagf(buf[i]) * 32767.0f);
+		
+		// Упаковываем в uint32_t
+		frame_buffer[i] = ((uint32_t)(q_val & 0xFFFF) << 16) | (uint32_t)(i_val & 0xFFFF);
+	}
+	#if 0
+	uint16_t val;
+	// ...
+	uint8_t byteLow = val & 0xff;       // берём маской младший байт, 0xff == 0b11111111
+	uint8_t byteHigh = (val >> 8);      // младшие байты отсекутся при сдвиге
+	#endif
+	// print a few of the generated frame samples to the screen
+    for (i=0; i<10; i++){
+		int16_t i_val = (int16_t)frame_buffer[i] & 0xffff;       // берём маской младший байт, 0xff == 0b11111111
+		int16_t q_val = (int16_t)((frame_buffer[i] >> 16) & 0xFFFF);      // младшие байты отсекутся при сдвиге
+        
+		// printf("%3u : %6d + j*%6d (hex: 0x%04X + j*0x%04X)\n", i, i_val, q_val, (uint16_t)i_val, (uint16_t)q_val);
+
+		// Восстанавливаем float для проверки
+		float i_float = (float)i_val / 32767.0f;
+		float q_float = (float)q_val / 32767.0f;
+		
+		printf("%3u : %6d + j*%6d  (float: %+8.6f + j*%+8.6f)\n", 
+			i, i_val, q_val, i_float, q_float);
+	}
+	#endif
 	int32_t status;
 #ifdef XILINX_PLATFORM
 	Xil_ICacheEnable();
