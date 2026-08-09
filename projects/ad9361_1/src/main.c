@@ -674,8 +674,21 @@ int main(void)
 	axi_dac_set_datasel(ad9361_phy->tx_dac, -1, AXI_DAC_DATA_SEL_DMA);
 	printf("test1.\n");
 	// axi_dac_load_custom_data(ad9361_phy->tx_dac, sine_lut_iq, NO_OS_ARRAY_SIZE(sine_lut_iq), (uintptr_t)dac_buffer);
+	printf("=== frame_buffer content (before copy) ===\n");
+	for (i = 0; i < 10; i++) {
+		int16_t i_val = (int16_t)(frame_buffer[i] & 0xFFFF);
+		int16_t q_val = (int16_t)((frame_buffer[i] >> 16) & 0xFFFF);
+		printf("frame_buffer[%d]: I=%6d, Q=%6d\n", i, i_val, q_val);
+	}
 	// memcpy(dac_buffer, frame_buffer, FRAME_LEN * sizeof(uint32_t));
-	axi_dac_load_custom_data(ad9361_phy->tx_dac, frame_buffer, FRAME_LEN, (uintptr_t)frame_buffer);
+	axi_dac_load_custom_data(ad9361_phy->tx_dac, frame_buffer, FRAME_LEN, (uintptr_t)dac_buffer);
+	// Проверка, что данные не изменились после загрузки
+	printf("=== After axi_dac_load_custom_data ===\n");
+	for (i = 0; i < 10; i++) {
+		int16_t i_val = (int16_t)(dac_buffer[i] & 0xFFFF);
+		int16_t q_val = (int16_t)((dac_buffer[i] >> 16) & 0xFFFF);
+		printf("dac_buffer[%d]: I=%6d, Q=%6d\n", i, i_val, q_val);
+	}
 	printf("test2.\n");
 #ifdef XILINX_PLATFORM
 	Xil_DCacheFlush();
@@ -774,17 +787,32 @@ int main(void)
 		// Signal transfer mode
 		.cyclic = CYCLIC, // CYCLIC
 		// Address of data source
-		.src_addr = (uintptr_t)frame_buffer,
+		.src_addr = (uintptr_t)dac_buffer,
 		// Address of data destination
 		.dest_addr = 0
 	};
+
+	printf("=== TX Debug Info ===\n");
+	printf("FRAME_LEN: %d\n", FRAME_LEN);
+	printf("Expected size: %d bytes\n", FRAME_LEN * sizeof(uint32_t));
+	printf("transfer.size: %d bytes\n", transfer.size);
+	printf("dac_buffer address: 0x%08X\n", (uintptr_t)dac_buffer);
+	printf("frame_buffer address: 0x%08X\n", (uintptr_t)frame_buffer);
+
+	// Проверка первых 10 семплов в dac_buffer
+	for (i = 0; i < 10; i++) {
+		int16_t i_val = (int16_t)(dac_buffer[i] & 0xFFFF);
+		int16_t q_val = (int16_t)((dac_buffer[i] >> 16) & 0xFFFF);
+		printf("dac_buffer[%d]: I=%6d, Q=%6d\n", i, i_val, q_val);
+	}
+	printf("=====================\n");
 
 	/* Transfer the data. */
 	axi_dmac_transfer_start(tx_dmac, &transfer);
 
 	/* Flush cache data. */
 	// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
-	Xil_DCacheInvalidateRange((uintptr_t)frame_buffer,FRAME_LEN * sizeof(uint32_t));
+	Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
 
 	no_os_mdelay(1000);
 
