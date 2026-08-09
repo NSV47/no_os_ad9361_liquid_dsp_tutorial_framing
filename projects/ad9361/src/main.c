@@ -66,6 +66,9 @@
 #include "axi_dmac.h"
 #include "no_os_error.h"
 
+#include <math.h>
+#include "liquid.h"
+
 #ifdef IIO_SUPPORT
 
 #include "iio_axi_adc.h"
@@ -511,6 +514,30 @@ struct ad9361_rf_phy *ad9361_phy_b;
 *******************************************************************************/
 int main(void)
 {
+
+	// allocate memory for arrays
+    unsigned char header[8];                    // data header
+    unsigned char payload[64];                  // data payload
+    unsigned int  buf_len = LIQUID_FRAME64_LEN; // length of frame
+    float complex buf[buf_len];                 // sample buffer
+
+    // create frame generator
+    framegen64 fg = framegen64_create();
+    framegen64_print(fg);
+
+    // initialize header, payload
+    unsigned int i;
+    for (i=0; i<8; i++)
+        header[i] = i;
+    for (i=0; i<64; i++)
+        payload[i] = rand() & 0xff;
+
+    // execute generator and assemble the frame
+    framegen64_execute(fg, header, payload, buf);
+
+    // print a few of the generated frame samples to the screen
+    // for (i=0; i<10; i++)
+        // printf("%3u : %12.8f + j*%12.8f\n", i, crealf(buf[i]), cimagf(buf[i]));
 
 	int32_t status;
 #ifdef XILINX_PLATFORM
@@ -1052,6 +1079,8 @@ int main(void)
 	}
 #endif
 
+	// destroy objects
+    framegen64_destroy(fg);
 	ad9361_remove(ad9361_phy);
 #ifdef FMCOMMS5
 	ad9361_remove(ad9361_phy_b);
