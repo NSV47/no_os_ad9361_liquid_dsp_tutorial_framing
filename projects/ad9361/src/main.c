@@ -66,9 +66,6 @@
 #include "axi_dmac.h"
 #include "no_os_error.h"
 
-#include <math.h>
-#include "liquid.h"
-
 #ifdef IIO_SUPPORT
 
 #include "iio_axi_adc.h"
@@ -92,6 +89,8 @@ static uint8_t out_buff[MAX_SIZE_BASE_ADDR];
 #ifdef DAC_DMA_EXAMPLE
 #include <string.h>
 #endif
+
+#include "liquid.h"
 
 /******************************************************************************/
 /************************ Variables Definitions *******************************/
@@ -352,12 +351,12 @@ AD9361_InitParam default_init_param = {
 	0,		//fdd_alt_word_order_enable *** adi,fdd-alt-word-order-enable
 	0,		//invert_rx_frame_enable *** adi,invert-rx-frame-enable
 	0,		//fdd_rx_rate_2tx_enable *** adi,fdd-rx-rate-2tx-enable
-	1,		//swap_ports_enable *** adi,swap-ports-enable
+	0,		//swap_ports_enable *** adi,swap-ports-enable
 	0,		//single_data_rate_enable *** adi,single-data-rate-enable
-	0,		//lvds_mode_enable *** adi,lvds-mode-enable
+	1,		//lvds_mode_enable *** adi,lvds-mode-enable
 	0,		//half_duplex_mode_enable *** adi,half-duplex-mode-enable
 	0,		//single_port_mode_enable *** adi,single-port-mode-enable
-	1,		//full_port_enable *** adi,full-port-enable
+	0,		//full_port_enable *** adi,full-port-enable
 	0,		//full_duplex_swap_bits_enable *** adi,full-duplex-swap-bits-enable
 	0,		//delay_rx_data *** adi,delay-rx-data
 	0,		//rx_data_clock_delay *** adi,rx-data-clock-delay
@@ -507,7 +506,20 @@ AD9361_TXFIRConfig tx_fir_config = {	// BPF PASSBAND 3/20 fs to 1/4 fs
 struct ad9361_rf_phy *ad9361_phy;
 #ifdef FMCOMMS5
 struct ad9361_rf_phy *ad9361_phy_b;
-#endif                         
+#endif
+
+// user-defined static callback function
+static int mycallback(unsigned char *  _header,
+                      int              _header_valid,
+                      unsigned char *  _payload,
+                      unsigned int     _payload_len,
+                      int              _payload_valid,
+                      framesyncstats_s _stats,
+                      void *           _userdata)
+{
+    printf("***** callback invoked!\n");
+    return 0;
+}
 
 /***************************************************************************//**
  * @brief main
@@ -525,6 +537,10 @@ int main(void)
     framegen64 fg = framegen64_create();
     framegen64_print(fg);
 
+	// create frame synchronizer using default properties
+    framesync64 fs = framesync64_create(mycallback, NULL);
+    framesync64_print(fs);
+
     // initialize header, payload
     unsigned int i;
     for (i=0; i<8; i++)
@@ -536,8 +552,11 @@ int main(void)
     framegen64_execute(fg, header, payload, buf);
 
     // print a few of the generated frame samples to the screen
-    // for (i=0; i<10; i++)
-        // printf("%3u : %12.8f + j*%12.8f\n", i, crealf(buf[i]), cimagf(buf[i]));
+    for (i=0; i<10; i++)
+        printf("%3u : %12.8f + j*%12.8f\n", i, crealf(buf[i]), cimagf(buf[i]));
+
+	// execute synchronizer and receive the entire frame at once
+    framesync64_execute(fs, buf, buf_len);
 
 	int32_t status;
 #ifdef XILINX_PLATFORM
@@ -589,7 +608,7 @@ int main(void)
 #endif
 
 	ad9361_init(&ad9361_phy, &default_init_param);
-
+	
 	ad9361_set_tx_fir_config(ad9361_phy, tx_fir_config);
 	ad9361_set_rx_fir_config(ad9361_phy, rx_fir_config);
 
@@ -626,6 +645,10 @@ int main(void)
 		printf("axi_dmac_init rx init error: %"PRIi32"\n", status);
 		return status;
 	}
+	printf("tx_dmac address: 0x%08X\n", (uintptr_t)tx_dmac);
+	printf("tx_dmac->base: 0x%08X\n", tx_dmac->base);
+
+
 #ifndef AXI_ADC_NOT_PRESENT
 #if defined XILINX_PLATFORM || defined LINUX_PLATFORM || defined ALTERA_PLATFORM
 #ifdef DAC_DMA_EXAMPLE
@@ -633,14 +656,19 @@ int main(void)
 	axi_dac_init(&ad9361_phy->tx_dac, &tx_dac_init);
 	axi_dac_set_datasel(ad9361_phy_b->tx_dac, -1, AXI_DAC_DATA_SEL_DMA);
 #endif
+	
 	axi_dac_init(&ad9361_phy->tx_dac, &tx_dac_init);
 	axi_adc_init(&ad9361_phy->rx_adc, &rx_adc_init);
+	
 	extern const uint32_t sine_lut_iq[1024];
 	axi_dac_set_datasel(ad9361_phy->tx_dac, -1, AXI_DAC_DATA_SEL_DMA);
+	printf("test1.\n");
 	axi_dac_load_custom_data(ad9361_phy->tx_dac, sine_lut_iq,
 				 NO_OS_ARRAY_SIZE(sine_lut_iq),
 				 (uintptr_t)dac_buffer);
+	printf("test2.\n");
 #ifdef XILINX_PLATFORM
+	
 	Xil_DCacheFlush();
 #endif
 #else
@@ -657,11 +685,12 @@ int main(void)
 #ifdef FMCOMMS5
 	ad9361_do_mcs(ad9361_phy, ad9361_phy_b);
 #endif
-
+	
 #ifndef AXI_ADC_NOT_PRESENT
 #if (defined XILINX_PLATFORM || defined ALTERA_PLATFORM) && \
 	(defined ADC_DMA_EXAMPLE)
 	uint32_t samples = 16384;
+	
 #if (defined ADC_DMA_IRQ_EXAMPLE)
 	/**
 	 * Xilinx platform dependent initialization for IRQ.
@@ -761,6 +790,7 @@ int main(void)
 	no_os_mdelay(1000);
 
 #else
+	
 	struct axi_dma_transfer transfer = {
 		// Number of bytes to write/read
 		.size = sizeof(sine_lut_iq),
@@ -1081,7 +1111,12 @@ int main(void)
 
 	// destroy objects
     framegen64_destroy(fg);
+    framesync64_destroy(fs);
+
+	printf("done.\n");
+
 	ad9361_remove(ad9361_phy);
+	
 #ifdef FMCOMMS5
 	ad9361_remove(ad9361_phy_b);
 #endif

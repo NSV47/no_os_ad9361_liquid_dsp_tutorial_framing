@@ -63,9 +63,6 @@ SRCS += $(NO-OS)/util/no_os_fifo.c \
 	$(NO-OS)/util/no_os_circular_buffer.c
 endif
 
-# ДОБАВЬТЕ ЭТУ СТРОКУ:
-# INCS += $(PROJECT)/include/liquid.h
-
 # Указываем статическую библиотеку для линковки
 # Предполагаем, что она собрана и лежит в lib/
 LIQUID_LIB = $(LIQUID_PATH)/build-arm/libliquid.a
