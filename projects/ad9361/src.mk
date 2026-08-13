@@ -10,7 +10,7 @@
 ################################################################################
 
 # Добавляем путь к liquid-dsp
-LIQUID_PATH = /home/nsv/work/310726/liquid-dsp
+LIQUID_PATH = /home/nsv/work/080826/liquid-dsp
 
 # ДОБАВЬТЕ ЭТУ СТРОКУ ЗДЕСЬ (в самом начале, до всех определений):
 CFLAGS += -I$(PROJECT)/include
@@ -62,9 +62,6 @@ SRCS += $(NO-OS)/util/no_os_fifo.c \
 	$(NO-OS)/iio/iio_app/iio_app.c \
 	$(NO-OS)/util/no_os_circular_buffer.c
 endif
-
-# ДОБАВЬТЕ ЭТУ СТРОКУ:
-# INCS += $(PROJECT)/include/liquid.h
 
 # Указываем статическую библиотеку для линковки
 # Предполагаем, что она собрана и лежит в lib/
