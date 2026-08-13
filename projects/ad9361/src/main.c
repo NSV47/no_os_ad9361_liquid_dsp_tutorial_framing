@@ -86,7 +86,7 @@ struct xil_gpio_init_param xil_gpio_param = {
 #define SPI_PARAM	&xil_spi_param
 #endif
 
-#define MAXN 5 // максимальное количество вершин
+#define MAXN 7 // максимальное количество вершин
 
 typedef struct {
     int *data;
@@ -138,12 +138,68 @@ void bfs(int v){
     }
 }
 
-int input_data[5][5] = {
+int input_data[MAXN][MAXN] = {
     {0, 1, 0, 0, 1},
     {1, 0, 1, 0, 0},
 	{0, 1, 0, 0, 0},
 	{0, 0, 0, 0, 0},
 	{1, 0, 0, 0, 0},
+};
+
+int test1_data[MAXN][MAXN] = {
+    {0, 1},
+    {1, 0},
+};
+
+int test2_data[MAXN][MAXN] = {
+    {0, 1, 0},
+    {1, 0, 1},
+    {0, 1, 0},
+};
+
+int test3_data[MAXN][MAXN] = {
+    {0, 1, 0, 0, 0, 0},
+    {1, 0, 1, 0, 0, 0},
+	{0, 1, 0, 1, 0, 0},
+	{0, 0, 1, 0, 1, 0},
+	{0, 0, 0, 1, 0, 1},
+    {0, 0, 0, 0, 1, 0},
+};
+
+int test4_data[MAXN][MAXN] = {
+    {0, 1, 0, 0},
+    {1, 0, 0, 0},
+	{0, 0, 0, 1},
+	{0, 0, 1, 0},
+};
+
+int test5_data[MAXN][MAXN] = {
+    {0, 1, 1, 1},
+    {1, 0, 1, 1},
+	{1, 1, 0, 1},
+	{1, 1, 1, 0},
+};
+
+int test6_data[MAXN][MAXN] = {
+    {0, 1, 0, 1, 0},
+    {1, 0, 1, 0, 0},
+	{0, 1, 0, 0, 1},
+	{1, 0, 0, 0, 1},
+	{0, 0, 1, 1, 0},
+};
+
+int test7_data[MAXN][MAXN] = {
+    {0},
+};
+
+int test8_data[MAXN][MAXN] = {
+    {0, 1, 0, 1, 0, 0, 0},
+    {1, 0, 1, 0, 0, 0, 0},
+	{0, 1, 0, 0, 0, 0, 0},
+	{1, 0, 0, 0, 1, 0, 0},
+	{0, 0, 0, 1, 0, 1, 0},
+    {0, 0, 0, 0, 1, 0, 1},
+    {0, 0, 1, 0, 0, 1, 0},
 };
 
 /***************************************************************************//**
@@ -159,14 +215,14 @@ int main(void)
 	// и начинаем читать матрицу смежностси
     for(int i = 0; i < MAXN; i++) // в каждой строке
 		for(int j = 0; j < MAXN; j++){ // в каждом столбце
-			int a=input_data[i][j];
+			int a=test8_data[i][j];
 			if(a==1)
 				vec_push(&G[i], j);
 		}
 
 	// print_graph();
 
-	int start=3, finish=5; // начальная и конечная вершины
+	int start=1, finish=7; // начальная и конечная вершины
 	--start; --finish;
 	// запускаем bfs
     bfs(start);
