@@ -86,7 +86,7 @@ struct xil_gpio_init_param xil_gpio_param = {
 #define SPI_PARAM	&xil_spi_param
 #endif
 
-#define MAXN 100 // максимальное количество вершин
+#define MAXN 5 // максимальное количество вершин
 
 typedef struct {
     int *data;
@@ -152,21 +152,60 @@ int input_data[5][5] = {
 int main(void)
 {
 	
-	int n = 5;
+	// int n = 5;
 	
 	init_graph();
 
 	// и начинаем читать матрицу смежностси
-    for(int i = 0; i < n; i++) // в каждой строке
-		for(int j = 0; j < n; j++){ // в каждом столбце
+    for(int i = 0; i < MAXN; i++) // в каждой строке
+		for(int j = 0; j < MAXN; j++){ // в каждом столбце
 			int a=input_data[i][j];
 			if(a==1)
 				vec_push(&G[i], j);
 		}
-	print_graph();
+
+	// print_graph();
+
+	int start=3, finish=5; // начальная и конечная вершины
+	--start; --finish;
+	// запускаем bfs
+    bfs(start);
+
+	// после того как мы его запустили, по идее мы должны были добраться до финиша
+    if (!visited[finish]) // но если финиш не посещённая вершина
+        printf("-1\n");
+    else{
+        //cout << dist[finish] << endl; // иначе просто выводим расстояние
+		printf("%d\n", dist[finish]);
+		
+        if (dist[finish] == 0) // если оно равно нулю
+            return 0; // то на этом всё и мы можем спокойно выйти из программы и закончить её
+        // но если не 0
+        // vector<int> path = {finish}; // изначально положим в него только конечную вершину
+        Vector path;
+		vec_init(&path);
+        vec_push(&path, finish);
+		while(finish != start){ // а затем в цикле пока конечная вершина не равна начальной
+            // будем смотреть откуда мы в неё пришли
+            finish = parent[finish];
+            // path.push_back(finish); // и эту вершину в path добавлять
+			vec_push(&path, finish);
+            // тогда в этом векторе path накопятся последняя вершина, предпоследняя вершина, предпредпоследняя вершина и так до 100 
+        }
+        // всё что в конце надо сделать это вывести этот список задом наперёд
+        for(int i = path.size - 1; i >= 0; i--){
+            // cout << path[i]+1 << ' '; 
+			printf("%d ", vec_get(&path, i)+1);
+		}
+        // cout << endl;
+		printf("\n");
+
+        // Освобождаем память
+        vec_free(&path);
+    }
 
 	free_graph();
-	
+
 	printf("done.\n");
     return 0;
 }
