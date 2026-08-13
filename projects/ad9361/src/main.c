@@ -90,17 +90,12 @@ static uint8_t out_buff[MAX_SIZE_BASE_ADDR];
 #include <string.h>
 #endif
 
-#include "liquid.h"
-
 /******************************************************************************/
 /************************ Variables Definitions *******************************/
 /******************************************************************************/
 
-#define FRAME_LEN LIQUID_FRAME64_LEN  // 1440
-
 #if defined(DAC_DMA_EXAMPLE) || defined(IIO_SUPPORT)
-// uint32_t dac_buffer[DAC_BUFFER_SAMPLES] __attribute__ ((aligned));
-uint32_t dac_buffer[LIQUID_FRAME64_LEN] __attribute__ ((aligned));
+uint32_t dac_buffer[DAC_BUFFER_SAMPLES] __attribute__ ((aligned));
 uint16_t adc_buffer[ADC_BUFFER_SAMPLES * ADC_CHANNELS] __attribute__ ((
 			aligned));
 #endif
@@ -188,7 +183,7 @@ AD9361_InitParam default_init_param = {
 	1,		//two_rx_two_tx_mode_enable *** adi,2rx-2tx-mode-enable
 	1,		//one_rx_one_tx_mode_use_rx_num *** adi,1rx-1tx-mode-use-rx-num
 	1,		//one_rx_one_tx_mode_use_tx_num *** adi,1rx-1tx-mode-use-tx-num
-	0,		//frequency_division_duplex_mode_enable *** adi,frequency-division-duplex-mode-enable
+	1,		//frequency_division_duplex_mode_enable *** adi,frequency-division-duplex-mode-enable
 	0,		//frequency_division_duplex_independent_mode_enable *** adi,frequency-division-duplex-independent-mode-enable
 	0,		//tdd_use_dual_synth_mode_enable *** adi,tdd-use-dual-synth-mode-enable
 	0,		//tdd_skip_vco_cal_enable *** adi,tdd-skip-vco-cal-enable
@@ -210,8 +205,8 @@ AD9361_InitParam default_init_param = {
 	0,		//ensm_enable_pin_pulse_mode_enable *** adi,ensm-enable-pin-pulse-mode-enable
 	0,		//ensm_enable_txnrx_control_enable *** adi,ensm-enable-txnrx-control-enable
 	/* LO Control */
-	433920000UL,	//rx_synthesizer_frequency_hz *** adi,rx-synthesizer-frequency-hz
-	433920000UL,	//tx_synthesizer_frequency_hz *** adi,tx-synthesizer-frequency-hz
+	2400000000UL,	//rx_synthesizer_frequency_hz *** adi,rx-synthesizer-frequency-hz
+	2400000000UL,	//tx_synthesizer_frequency_hz *** adi,tx-synthesizer-frequency-hz
 	1,				//tx_lo_powerdown_managed_enable *** adi,tx-lo-powerdown-managed-enable
 	/* Rate & BW Control */
 	{983040000, 245760000, 122880000, 61440000, 30720000, 30720000},// rx_path_clock_frequencies[6] *** adi,rx-path-clock-frequencies
@@ -222,7 +217,7 @@ AD9361_InitParam default_init_param = {
 	0,		//rx_rf_port_input_select *** adi,rx-rf-port-input-select
 	0,		//tx_rf_port_input_select *** adi,tx-rf-port-input-select
 	/* TX Attenuation Control */
-	10000,	//tx_attenuation_mdB *** adi,tx-attenuation-mdB                             // 10000
+	10000,	//tx_attenuation_mdB *** adi,tx-attenuation-mdB
 	0,		//update_tx_gain_in_alert_enable *** adi,update-tx-gain-in-alert-enable
 	/* Reference Clock Control */
 	0,		//xo_disable_use_ext_refclk_enable *** adi,xo-disable-use-ext-refclk-enable
@@ -511,118 +506,12 @@ struct ad9361_rf_phy *ad9361_phy;
 struct ad9361_rf_phy *ad9361_phy_b;
 #endif
 
-// user-defined static callback function
-static int mycallback(unsigned char *  _header,
-                      int              _header_valid,
-                      unsigned char *  _payload,
-                      unsigned int     _payload_len,
-                      int              _payload_valid,
-                      framesyncstats_s _stats,
-                      void *           _userdata)
-{
-    printf("***** callback invoked!\n");
-    return 0;
-}
-
-static const float SCALE = 1.0f / 32767.0f;
-
-void convert_rx_buffer(uint32_t *src, float complex *dst, size_t len) {
-    for (size_t i = 0; i < len; i++) {
-        int16_t i_val = (int16_t)(src[i] & 0xFFFF);
-        int16_t q_val = (int16_t)((src[i] >> 16) & 0xFFFF);
-        
-        dst[i] = ((float)i_val * SCALE) + 
-                 I * ((float)q_val * SCALE);
-    }
-}
 
 /***************************************************************************//**
  * @brief main
 *******************************************************************************/
 int main(void)
 {
-
-	// allocate memory for arrays
-    unsigned char header[8];                    // data header
-    unsigned char payload[64];                  // data payload
-    unsigned int  buf_len = LIQUID_FRAME64_LEN; // length of frame
-    float complex buf[buf_len];                 // sample buffer
-
-    // create frame generator
-    framegen64 fg = framegen64_create();
-    framegen64_print(fg);
-
-	// create frame synchronizer using default properties
-    framesync64 fs = framesync64_create(mycallback, NULL);
-    framesync64_print(fs);
-
-    // initialize header, payload
-    unsigned int i;
-    for (i=0; i<8; i++)
-        header[i] = i;
-    for (i=0; i<64; i++)
-        payload[i] = rand() & 0xff;
-
-    // execute generator and assemble the frame
-    framegen64_execute(fg, header, payload, buf);
-
-    // print a few of the generated frame samples to the screen
-    for (i=0; i<10; i++)
-        printf("%3u : %12.8f + j*%12.8f\n", i, crealf(buf[i]), cimagf(buf[i]));
-
-	// execute synchronizer and receive the entire frame at once
-    framesync64_execute(fs, buf, buf_len);
-	#if 1
-	// выделяем память для DMA (убедитесь, что это согласовано с кешем)
-	uint32_t *frame_buffer = (uint32_t*)malloc(buf_len * sizeof(uint32_t));
-	if (!frame_buffer) {
-		// обработка ошибки
-		printf("Error allocating frame_buffer\n");
-		return -1;
-	}
-
-	// преобразуем данные
-	for (i = 0; i < buf_len; i++) {
-		// Масштабируем и квантуем
-		int16_t i_val = (int16_t)(crealf(buf[i]) * 32767.0f);
-		int16_t q_val = (int16_t)(cimagf(buf[i]) * 32767.0f);
-		
-		// Упаковываем в uint32_t
-		frame_buffer[i] = ((uint32_t)(q_val & 0xFFFF) << 16) | (uint32_t)(i_val & 0xFFFF);
-	}
-	#if 0
-	uint16_t val;
-	// ...
-	uint8_t byteLow = val & 0xff;       // берём маской младший байт, 0xff == 0b11111111
-	uint8_t byteHigh = (val >> 8);      // младшие байты отсекутся при сдвиге
-	#endif
-	// print a few of the generated frame samples to the screen
-    for (i=0; i<10; i++){
-		int16_t i_val = (int16_t)frame_buffer[i] & 0xffff;       // берём маской младший байт, 0xff == 0b11111111
-		int16_t q_val = (int16_t)((frame_buffer[i] >> 16) & 0xFFFF);      // младшие байты отсекутся при сдвиге
-        
-		// printf("%3u : %6d + j*%6d (hex: 0x%04X + j*0x%04X)\n", i, i_val, q_val, (uint16_t)i_val, (uint16_t)q_val);
-
-		// Восстанавливаем float для проверки
-		float i_float = (float)i_val / 32767.0f;
-		float q_float = (float)q_val / 32767.0f;
-		
-		printf("%3u : %6d + j*%6d  (float: %+8.6f + j*%+8.6f)\n", 
-			i, i_val, q_val, i_float, q_float);
-	}
-
-	float complex *rx_samples = (float complex*)malloc(1440 * sizeof(float complex));
-	convert_rx_buffer(frame_buffer, rx_samples, 1440);
-
-	for (size_t i = 0; i < 10; i++) {
-		printf("%3zu : %+12.8f + j*%+12.8f\n", 
-			i, crealf(rx_samples[i]), cimagf(rx_samples[i]));
-	}
-
-	// execute synchronizer and receive the entire frame at once
-    framesync64_execute(fs, rx_samples, buf_len);
-
-	#endif
 	int32_t status;
 #ifdef XILINX_PLATFORM
 	Xil_ICacheEnable();
@@ -631,24 +520,75 @@ int main(void)
 	default_init_param.spi_param.platform_ops = &xil_spi_ops;
 #endif
 
+#ifdef ALTERA_PLATFORM
+	default_init_param.spi_param.platform_ops = &altera_spi_ops;
+
+	if (altera_bridge_init()) {
+		printf("Altera Bridge Init Error!\n");
+		return -1;
+	}
+#endif
+
 	// NOTE: The user has to choose the GPIO numbers according to desired
 	// carrier board.
 	default_init_param.gpio_resetb.number = GPIO_RESET_PIN;
 
+#ifdef FMCOMMS5
+	default_init_param.gpio_sync.number = GPIO_SYNC_PIN;
+	default_init_param.gpio_cal_sw1.number = GPIO_CAL_SW1_PIN;
+	default_init_param.gpio_cal_sw2.number = GPIO_CAL_SW2_PIN;
+	default_init_param.rx1rx2_phase_inversion_en = 1;
+#else
 	default_init_param.gpio_sync.number = -1;
 	default_init_param.gpio_cal_sw1.number = -1;
 	default_init_param.gpio_cal_sw2.number = -1;
+#endif
 
 	if (AD9364_DEVICE)
 		default_init_param.dev_sel = ID_AD9364;
 	if (AD9363A_DEVICE)
 		default_init_param.dev_sel = ID_AD9363A;
 
+#if defined FMCOMMS5 || defined ADI_RF_SOM || defined ADI_RF_SOM_CMOS
+	default_init_param.xo_disable_use_ext_refclk_enable = 1;
+#endif
+
+#ifdef ADI_RF_SOM_CMOS
+	default_init_param.swap_ports_enable = 1;
+	default_init_param.lvds_mode_enable = 0;
+	default_init_param.lvds_rx_onchip_termination_enable = 0;
+	default_init_param.full_port_enable = 1;
+	default_init_param.digital_interface_tune_fir_disable = 1;
+#endif
+
 	ad9361_init(&ad9361_phy, &default_init_param);
-	
+
 	ad9361_set_tx_fir_config(ad9361_phy, tx_fir_config);
 	ad9361_set_rx_fir_config(ad9361_phy, rx_fir_config);
 
+#ifdef FMCOMMS5
+#ifdef LINUX_PLATFORM
+	gpio_init(default_init_param.gpio_sync);
+#endif
+	default_init_param.spi_param.chip_select = SPI_CS_2;
+	default_init_param.gpio_resetb.number = GPIO_RESET_PIN_2;
+#ifdef LINUX_PLATFORM
+	gpio_init(default_init_param.gpio_resetb);
+#endif
+	default_init_param.gpio_sync.number = -1;
+	default_init_param.gpio_cal_sw1.number = -1;
+	default_init_param.gpio_cal_sw2.number = -1;
+	default_init_param.rx_synthesizer_frequency_hz = 2300000000UL;
+	default_init_param.tx_synthesizer_frequency_hz = 2300000000UL;
+
+	rx_adc_init.base = AD9361_RX_1_BASEADDR;
+	tx_dac_init.base = AD9361_TX_1_BASEADDR;
+
+	ad9361_init(&ad9361_phy_b, &default_init_param);
+
+	ad9361_set_tx_fir_config(ad9361_phy_b, tx_fir_config);
+	ad9361_set_rx_fir_config(ad9361_phy_b, rx_fir_config);
+#endif
 	status = axi_dmac_init(&tx_dmac, &tx_dmac_init);
 	if (status < 0) {
 		printf("axi_dmac_init tx init error: %"PRIi32"\n", status);
@@ -659,52 +599,42 @@ int main(void)
 		printf("axi_dmac_init rx init error: %"PRIi32"\n", status);
 		return status;
 	}
-	printf("tx_dmac address: 0x%08X\n", (uintptr_t)tx_dmac);
-	printf("tx_dmac->base: 0x%08X\n", tx_dmac->base);
-
-
 #ifndef AXI_ADC_NOT_PRESENT
 #if defined XILINX_PLATFORM || defined LINUX_PLATFORM || defined ALTERA_PLATFORM
 #ifdef DAC_DMA_EXAMPLE
-	
+#ifdef FMCOMMS5
+	axi_dac_init(&ad9361_phy->tx_dac, &tx_dac_init);
+	axi_dac_set_datasel(ad9361_phy_b->tx_dac, -1, AXI_DAC_DATA_SEL_DMA);
+#endif
 	axi_dac_init(&ad9361_phy->tx_dac, &tx_dac_init);
 	axi_adc_init(&ad9361_phy->rx_adc, &rx_adc_init);
-	
 	extern const uint32_t sine_lut_iq[1024];
 	axi_dac_set_datasel(ad9361_phy->tx_dac, -1, AXI_DAC_DATA_SEL_DMA);
-	printf("test1.\n");
-	// axi_dac_load_custom_data(ad9361_phy->tx_dac, sine_lut_iq, NO_OS_ARRAY_SIZE(sine_lut_iq), (uintptr_t)dac_buffer);
-	printf("=== frame_buffer content (before copy) ===\n");
-	for (i = 0; i < 10; i++) {
-		int16_t i_val = (int16_t)(frame_buffer[i] & 0xFFFF);
-		int16_t q_val = (int16_t)((frame_buffer[i] >> 16) & 0xFFFF);
-		printf("frame_buffer[%d]: I=%6d, Q=%6d\n", i, i_val, q_val);
-	}
-	// memcpy(dac_buffer, frame_buffer, FRAME_LEN * sizeof(uint32_t));
-	axi_dac_load_custom_data(ad9361_phy->tx_dac, frame_buffer, FRAME_LEN, (uintptr_t)dac_buffer);
-	// Проверка, что данные не изменились после загрузки
-	printf("=== After axi_dac_load_custom_data ===\n");
-	for (i = 0; i < 10; i++) {
-		int16_t i_val = (int16_t)(dac_buffer[i] & 0xFFFF);
-		int16_t q_val = (int16_t)((dac_buffer[i] >> 16) & 0xFFFF);
-		printf("dac_buffer[%d]: I=%6d, Q=%6d\n", i, i_val, q_val);
-	}
-	printf("test2.\n");
+	axi_dac_load_custom_data(ad9361_phy->tx_dac, sine_lut_iq,
+				 NO_OS_ARRAY_SIZE(sine_lut_iq),
+				 (uintptr_t)dac_buffer);
 #ifdef XILINX_PLATFORM
 	Xil_DCacheFlush();
 #endif
 #else
+#ifdef FMCOMMS5
+	axi_dac_init(&ad9361_phy_b->tx_dac, &tx_dac_init);
+	axi_dac_set_datasel(ad9361_phy_b->tx_dac, -1, AXI_DAC_DATA_SEL_DDS);
+#endif
 	axi_dac_init(&ad9361_phy->tx_dac, &tx_dac_init);
 	axi_dac_set_datasel(ad9361_phy->tx_dac, -1, AXI_DAC_DATA_SEL_DDS);
 #endif
 #endif
 #endif
-	
+
+#ifdef FMCOMMS5
+	ad9361_do_mcs(ad9361_phy, ad9361_phy_b);
+#endif
+
 #ifndef AXI_ADC_NOT_PRESENT
 #if (defined XILINX_PLATFORM || defined ALTERA_PLATFORM) && \
 	(defined ADC_DMA_EXAMPLE)
 	uint32_t samples = 16384;
-	
 #if (defined ADC_DMA_IRQ_EXAMPLE)
 	/**
 	 * Xilinx platform dependent initialization for IRQ.
@@ -737,7 +667,7 @@ int main(void)
 
 	struct no_os_callback_desc rx_dmac_callback = {
 		.ctx = rx_dmac,
-		.legacy_callback = axi_dmac_default_isr,
+		.legacy_callback = (void (*)(void *, uint32_t, void *))axi_dmac_dev_to_mem_isr,
 	};
 
 	status = no_os_irq_register_callback(irq_desc,
@@ -765,7 +695,7 @@ int main(void)
 #ifdef ADC_DMA_IRQ_EXAMPLE
 	struct no_os_callback_desc tx_dmac_callback = {
 		.ctx = tx_dmac,
-		.legacy_callback = axi_dmac_default_isr,
+		.legacy_callback = (void (*)(void *, uint32_t, void *))axi_dmac_mem_to_dev_isr,
 	};
 
 	status = no_os_irq_register_callback(irq_desc,
@@ -777,47 +707,78 @@ int main(void)
 	if(status < 0)
 		return status;
 #endif
-	
+
+#ifdef FMCOMMS5
 	struct axi_dma_transfer transfer = {
 		// Number of bytes to write/read
-		// .size = sizeof(sine_lut_iq),
-		.size = FRAME_LEN * sizeof(uint32_t),
+		.size = samples * AD9361_ADC_DAC_BYTES_PER_SAMPLE *
+		(ad9361_phy_b->tx_dac->num_channels + ad9361_phy->tx_dac->num_channels),
 		// Transfer done flag
 		.transfer_done = 0,
 		// Signal transfer mode
-		.cyclic = NO, // CYCLIC
+		.cyclic = CYCLIC,
+		// Address of data source
+		.src_addr = (uintptr_t)DAC_DDR_BASEADDR,
+		// Address of data destination
+		.dest_addr = 0
+	};
+
+	/* Transfer the data. */
+	axi_dmac_transfer_start(tx_dmac, &transfer);
+
+	/* Flush cache data. */
+	Xil_DCacheInvalidateRange((uintptr_t)DAC_DDR_BASEADDR,
+				  samples * AD9361_ADC_DAC_BYTES_PER_SAMPLE *
+				  (ad9361_phy_b->tx_dac->num_channels + ad9361_phy->tx_dac->num_channels));
+
+	no_os_mdelay(1000);
+
+#else
+	struct axi_dma_transfer transfer = {
+		// Number of bytes to write/read
+		.size = sizeof(sine_lut_iq),
+		// Transfer done flag
+		.transfer_done = 0,
+		// Signal transfer mode
+		.cyclic = CYCLIC,
 		// Address of data source
 		.src_addr = (uintptr_t)dac_buffer,
 		// Address of data destination
 		.dest_addr = 0
 	};
 
-	printf("=== TX Debug Info ===\n");
-	printf("FRAME_LEN: %d\n", FRAME_LEN);
-	printf("Expected size: %d bytes\n", FRAME_LEN * sizeof(uint32_t));
-	printf("transfer.size: %d bytes\n", transfer.size);
-	printf("dac_buffer address: 0x%08X\n", (uintptr_t)dac_buffer);
-	printf("frame_buffer address: 0x%08X\n", (uintptr_t)frame_buffer);
-
-	// Проверка первых 10 семплов в dac_buffer
-	for (i = 0; i < 10; i++) {
-		int16_t i_val = (int16_t)(dac_buffer[i] & 0xFFFF);
-		int16_t q_val = (int16_t)((dac_buffer[i] >> 16) & 0xFFFF);
-		printf("dac_buffer[%d]: I=%6d, Q=%6d\n", i, i_val, q_val);
-	}
-	printf("=====================\n");
-
 	/* Transfer the data. */
-	// axi_dmac_transfer_start(tx_dmac, &transfer);
+	axi_dmac_transfer_start(tx_dmac, &transfer);
 
 	/* Flush cache data. */
-	// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
-	// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
+	Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
 
 	no_os_mdelay(1000);
-
 #endif
+#endif
+#ifdef FMCOMMS5
+	struct axi_dma_transfer read_transfer = {
+		// Number of bytes to write/read
+		.size = samples * AD9361_ADC_DAC_BYTES_PER_SAMPLE *
+		(ad9361_phy_b->rx_adc->num_channels + ad9361_phy->rx_adc->num_channels),
+		// Transfer done flag
+		.transfer_done = 0,
+		// Signal transfer mode
+		.cyclic = NO,
+		// Address of data source
+		.src_addr = 0,
+		// Address of data destination
+		.dest_addr = (uintptr_t)ADC_DDR_BASEADDR
+	};
 
+	/* Read the data from the ADC DMA. */
+	axi_dmac_transfer_start(rx_dmac, &read_transfer);
+
+	/* Wait until transfer finishes */
+	status = axi_dmac_transfer_wait_completion(rx_dmac, 500);
+	if(status < 0)
+		return status;
+#else
 	struct axi_dma_transfer read_transfer = {
 		// Number of bytes to write/read
 		.size = sizeof(adc_buffer),
@@ -838,11 +799,16 @@ int main(void)
 	status = axi_dmac_transfer_wait_completion(rx_dmac, 500);
 	if(status < 0)
 		return status;
-
+#endif
 #ifdef XILINX_PLATFORM
-
+#ifdef FMCOMMS5
+	Xil_DCacheInvalidateRange(ADC_DDR_BASEADDR,
+				  samples * AD9361_ADC_DAC_BYTES_PER_SAMPLE * (ad9361_phy_b->rx_adc->num_channels
+						  +
+						  ad9361_phy->rx_adc->num_channels));
+#else
 	Xil_DCacheInvalidateRange((uintptr_t)adc_buffer, sizeof(adc_buffer));
-
+#endif
 	printf("DAC_DMA_EXAMPLE: address=%#lx samples=%lu channels=%u bits=%lu\n",
 	       (uintptr_t)adc_buffer, NO_OS_ARRAY_SIZE(adc_buffer), rx_adc_init.num_channels,
 	       8 * sizeof(adc_buffer[0]));
@@ -952,53 +918,7 @@ int main(void)
 #endif // IIO_SUPPORT
 
 	printf("Done.\n");
-//--------------------------------------------------------------------------------------------------
-#if 0
-status = ad9361_set_rx_sampling_freq(ad9361_phy, 3200000UL);
-if(status != 0){
-	printf("set_rx_sampling_freq: ERROR!\n");
-}
-#endif
-//--------------------------------------------------------------------------------------------------
-uint32_t sampling_freq_hz_rx=777;
-ad9361_get_rx_sampling_freq(ad9361_phy, &sampling_freq_hz_rx);
-printf("sampling_freq_hz_rx: %lu\n", sampling_freq_hz_rx);
-//--------------------------------------------------------------------------------------------------
-status = ad9361_set_rx_rf_bandwidth(ad9361_phy, 3200000UL);
-if(status != 0){
-	printf("set_rx_rf_bandwidth: ERROR!\n");
-}
-//--------------------------------------------------------------------------------------------------
-uint32_t bandwidth_hz_rx=77;
-ad9361_get_rx_rf_bandwidth(ad9361_phy, &bandwidth_hz_rx);
-printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
-//--------------------------------------------------------------------------------------------------
-#if 0
-status = ad9361_set_tx_sampling_freq(ad9361_phy, 3.2E6); // 2.45E6
-if(status != 0){
-	printf("ad9361_set_tx_sampling_freq: ERROR!\n");
-}
-#endif
-//--------------------------------------------------------------------------------------------------
-#if 1
-uint32_t sampling_freq_hz_tx=777;
-ad9361_get_tx_sampling_freq(ad9361_phy, &sampling_freq_hz_tx);
-printf("sampling_freq_hz_tx: %lu\n", sampling_freq_hz_tx);
-#endif
-//--------------------------------------------------------------------------------------------------
-#if 1
-status = ad9361_set_tx_rf_bandwidth(ad9361_phy, 3.2E+6); // 2.45E+6
-if(status != 0){
-	printf("ad9361_set_tx_rf_bandwidth: ERROR!\n");
-}
-#endif
-//--------------------------------------------------------------------------------------------------
-uint32_t bandwidth_hz_tx=777;
-ad9361_get_tx_rf_bandwidth(ad9361_phy, &bandwidth_hz_tx);
-printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
-//--------------------------------------------------------------------------------------------------
-//--------------------------------------------------------------------------------------------------
-//--------------------------------------------------------------------------------------------------
+
 #ifdef TDD_SWITCH_STATE_EXAMPLE
 	uint32_t ensm_mode;
 	struct no_os_gpio_init_param  gpio_init = {
@@ -1007,7 +927,6 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 	};
 	struct no_os_gpio_desc 	*gpio_enable_pin;
 	struct no_os_gpio_desc 	*gpio_txnrx_pin;
-	#if 1
 	if (!ad9361_phy->pdata->fdd) {
 		if (ad9361_phy->pdata->ensm_pin_ctrl) {
 			gpio_init.number = GPIO_ENABLE_PIN;
@@ -1104,113 +1023,50 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 				}
 			}
 		} else {
-		#endif
-			bool flag=true;
-			// uint16_t i = 1;
 			while(1) {
-			#if 0
 				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_RX);
 				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
 				printf("SPI control - RX: %s\n",
 				       ensm_mode == ENSM_MODE_RX ? "OK" : "Error");
 				no_os_mdelay(1000);
-			#endif
 
-			if(flag){
-				flag =false;
-				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-				if(ensm_mode != ENSM_MODE_ALERT){
-
-					ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_ALERT);
-					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-					printf("SPI control - Alert: %s\n",
-						ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
-					no_os_mdelay(1000);
-				}
-				//--------------------------------------------------------------------------------------------------
-			#if 1
-				status = ad9361_set_tx_sampling_freq(ad9361_phy, 3.2E6); // 2.45E6
-				if(status != 0){
-					printf("ad9361_set_tx_sampling_freq: ERROR!\n");
-				}
-			#endif
-				//--------------------------------------------------------------------------------------------------
-			#if 1
-				uint32_t sampling_freq_hz_tx=777;
-				ad9361_get_tx_sampling_freq(ad9361_phy, &sampling_freq_hz_tx);
-				printf("sampling_freq_hz_tx: %lu\n", sampling_freq_hz_tx);
-			#endif
-				//--------------------------------------------------------------------------------------------------
-			
-			#if 1
-				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_TX);
-				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-				printf("SPI control - TX: %s\n",
-						ensm_mode == ENSM_MODE_TX ? "OK" : "Error");
-				no_os_mdelay(1);
-			#endif	
-
-				Xil_DCacheFlush();
-
-				/* Transfer the data. */
-				axi_dmac_transfer_start(tx_dmac, &transfer);
-
-				/* Flush cache data. */
-				// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
-				Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
-			
-				no_os_mdelay(10);
-			#if 0	
-				status = axi_dmac_transfer_wait_completion(tx_dmac, 1000);
-				// if (status != 0) {
-				// 	printf("Ошибка DMA!\n");
-        		// 	return -1;
-				// }
-			#endif
-			
-			#if 1		
 				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_ALERT);
 				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
 				printf("SPI control - Alert: %s\n",
-						ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
+				       ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
 				no_os_mdelay(1000);
-				flag =true;
-			#endif	
-			}
-		#if 0
-			ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_TX);
-			ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-			printf("SPI control - TX: %s\n",
-					ensm_mode == ENSM_MODE_TX ? "OK" : "Error");
-			no_os_mdelay(1000);
-		#endif
-		#if 0		
-			ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_ALERT);
-			ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-			printf("SPI control - Alert: %s\n",
-					ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
-			no_os_mdelay(1000);
-		#endif
+
+				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_TX);
+				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
+				printf("SPI control - TX: %s\n",
+				       ensm_mode == ENSM_MODE_TX ? "OK" : "Error");
+				no_os_mdelay(1000);
+
+				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_ALERT);
+				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
+				printf("SPI control - Alert: %s\n",
+				       ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
+				no_os_mdelay(1000);
 			}
 		}
 	}
 #endif
 
-	// Освобождение памяти
-	free(frame_buffer);
-	free(rx_samples);
-
-	// destroy objects
-    framegen64_destroy(fg);
-    framesync64_destroy(fs);
-
-	printf("done.\n");
-
 	ad9361_remove(ad9361_phy);
+#ifdef FMCOMMS5
+	ad9361_remove(ad9361_phy_b);
+#endif
 
 #ifdef XILINX_PLATFORM
 	Xil_DCacheDisable();
 	Xil_ICacheDisable();
+#endif
+
+#ifdef ALTERA_PLATFORM
+	if (altera_bridge_uninit()) {
+		printf("Altera Bridge Uninit Error!\n");
+		return -1;
+	}
 #endif
 
 	return 0;
