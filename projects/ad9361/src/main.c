@@ -722,10 +722,13 @@ int main(void)
 		// Address of data destination
 		.dest_addr = 0
 	};
-
+	
 	/* Transfer the data. */
 	axi_dmac_transfer_start(tx_dmac, &transfer);
-
+	while(!stop_transmission) {
+    // Можно делать другую работу
+	printf("test\n");
+	}
 	/* Flush cache data. */
 	Xil_DCacheInvalidateRange((uintptr_t)DAC_DDR_BASEADDR,
 				  samples * AD9361_ADC_DAC_BYTES_PER_SAMPLE *
@@ -752,7 +755,7 @@ int main(void)
 
 	/* Flush cache data. */
 	Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
-
+	
 	no_os_mdelay(1000);
 #endif
 #endif
