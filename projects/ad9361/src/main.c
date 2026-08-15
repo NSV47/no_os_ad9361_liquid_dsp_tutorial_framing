@@ -1174,7 +1174,7 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 				printf("SPI control - Alert: %s\n",
 						ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
 				no_os_mdelay(1000);
-				flag =true;
+				// flag =true;
 			#endif	
 			}
 		#if 0
