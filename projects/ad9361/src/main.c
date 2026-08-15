@@ -36,7 +36,10 @@
  * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 *******************************************************************************/
-
+#define XILINX_PLATFORM
+#define ADC_DMA_EXAMPLE
+#define ADC_DMA_IRQ_EXAMPLE
+#define DAC_DMA_EXAMPLE
 /******************************************************************************/
 /***************************** Include Files **********************************/
 /******************************************************************************/
@@ -96,6 +99,11 @@ static uint8_t out_buff[MAX_SIZE_BASE_ADDR];
 /************************ Variables Definitions *******************************/
 /******************************************************************************/
 
+<<<<<<< HEAD
+=======
+#define ADC_DMA_IRQ_EXAMPLE
+
+>>>>>>> 3945ac91c (axi_dmack 2021_R1, callback из 2021_R2)
 #define FRAME_LEN LIQUID_FRAME64_LEN  // 1440
 
 #if defined(DAC_DMA_EXAMPLE) || defined(IIO_SUPPORT)
@@ -535,6 +543,25 @@ void convert_rx_buffer(uint32_t *src, float complex *dst, size_t len) {
                  I * ((float)q_val * SCALE);
     }
 }
+<<<<<<< HEAD
+=======
+
+// 
+void axi_dmac_dev_to_mem_isr_wrapper(void *ctx, uint32_t event, void *extra)
+{
+    (void)event;
+    (void)extra;
+    // Вызываем оригинальную ISR
+    axi_dmac_dev_to_mem_isr(ctx);
+}
+
+void axi_dmac_mem_to_dev_isr_wrapper(void *ctx, uint32_t event, void *extra)
+{
+    (void)event;
+    (void)extra;
+    axi_dmac_mem_to_dev_isr(ctx);
+}
+>>>>>>> 3945ac91c (axi_dmack 2021_R1, callback из 2021_R2)
 
 /***************************************************************************//**
  * @brief main
@@ -706,6 +733,9 @@ int main(void)
 	uint32_t samples = 16384;
 	
 #if (defined ADC_DMA_IRQ_EXAMPLE)
+
+	printf("ADC_DMA_IRQ_EXAMPLE\n");
+
 	/**
 	 * Xilinx platform dependent initialization for IRQ.
 	 */
@@ -735,16 +765,17 @@ int main(void)
 	if (status < 0)
 		return status;
 
+
 	struct no_os_callback_desc rx_dmac_callback = {
 		.ctx = rx_dmac,
-		.legacy_callback = axi_dmac_default_isr,
+		.legacy_callback = axi_dmac_dev_to_mem_isr_wrapper, // .legacy_callback // (void (*)(void *, uint32_t, void *)) // axi_dmac_default_isr
 	};
-
+	printf("4441\n");
 	status = no_os_irq_register_callback(irq_desc,
-					     XPAR_FABRIC_AXI_AD9361_ADC_DMA_IRQ_INTR, &rx_dmac_callback);
+					     XPAR_FABRIC_AXI_AD9361_ADC_DMA_IRQ_INTR, &rx_dmac_callback); //  AD9361_ADC_DMA_IRQ_INTR // XPAR_FABRIC_AXI_AD9361_ADC_DMA_IRQ_INTR
 	if(status < 0)
 		return status;
-
+	printf("444\n");
 	status = no_os_irq_trigger_level_set(irq_desc,
 					     XPAR_FABRIC_AXI_AD9361_ADC_DMA_IRQ_INTR, NO_OS_IRQ_LEVEL_HIGH);
 	if(status < 0)
@@ -765,7 +796,7 @@ int main(void)
 #ifdef ADC_DMA_IRQ_EXAMPLE
 	struct no_os_callback_desc tx_dmac_callback = {
 		.ctx = tx_dmac,
-		.legacy_callback = axi_dmac_default_isr,
+		.legacy_callback = axi_dmac_mem_to_dev_isr_wrapper, // (void (*)(void *, uint32_t, void *)) // .legacy_callback // axi_dmac_default_isr // axi_dmac_mem_to_dev_isr_wrapper
 	};
 
 	status = no_os_irq_register_callback(irq_desc,
@@ -785,7 +816,11 @@ int main(void)
 		// Transfer done flag
 		.transfer_done = 0,
 		// Signal transfer mode
+<<<<<<< HEAD
 		.cyclic = NO, // CYCLIC
+=======
+		.cyclic = CYCLIC, // CYCLIC
+>>>>>>> 3945ac91c (axi_dmack 2021_R1, callback из 2021_R2)
 		// Address of data source
 		.src_addr = (uintptr_t)dac_buffer,
 		// Address of data destination
@@ -812,7 +847,11 @@ int main(void)
 
 	/* Flush cache data. */
 	// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
+<<<<<<< HEAD
 	// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
+=======
+	Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
+>>>>>>> 3945ac91c (axi_dmack 2021_R1, callback из 2021_R2)
 
 	no_os_mdelay(1000);
 
@@ -1010,98 +1049,13 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 	#if 1
 	if (!ad9361_phy->pdata->fdd) {
 		if (ad9361_phy->pdata->ensm_pin_ctrl) {
-			gpio_init.number = GPIO_ENABLE_PIN;
-			status = no_os_gpio_get(&gpio_enable_pin, &gpio_init);
-			if (status != 0) {
-				printf("no_os_gpio_get() error: %"PRIi32"\n", status);
-				return status;
-			}
-			no_os_gpio_direction_output(gpio_enable_pin, 1);
-			gpio_init.number = GPIO_TXNRX_PIN;
-			status = no_os_gpio_get(&gpio_txnrx_pin, &gpio_init);
-			if (status != 0) {
-				printf("no_os_gpio_get() error: %"PRIi32"\n", status);
-				return status;
-			}
-			no_os_gpio_direction_output(gpio_txnrx_pin, 0);
-			no_os_udelay(10);
-			ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-			printf("TXNRX control - Alert: %s\n",
-			       ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
-			no_os_mdelay(1000);
+			
+			printf("ad9361_phy->pdata->ensm_pin_ctrl\n");
 
 			if (ad9361_phy->pdata->ensm_pin_pulse_mode) {
-				while(1) {
-					no_os_gpio_set_value(gpio_txnrx_pin, 0);
-					no_os_udelay(10);
-					no_os_gpio_set_value(gpio_enable_pin, 1);
-					no_os_udelay(10);
-					no_os_gpio_set_value(gpio_enable_pin, 0);
-					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-					printf("TXNRX Pulse control - RX: %s\n",
-					       ensm_mode == ENSM_MODE_RX ? "OK" : "Error");
-					no_os_mdelay(1000);
-
-					no_os_gpio_set_value(gpio_enable_pin, 1);
-					no_os_udelay(10);
-					no_os_gpio_set_value(gpio_enable_pin, 0);
-					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-					printf("TXNRX Pulse control - Alert: %s\n",
-					       ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
-					no_os_mdelay(1000);
-
-					no_os_gpio_set_value(gpio_txnrx_pin, 1);
-					no_os_udelay(10);
-					no_os_gpio_set_value(gpio_enable_pin, 1);
-					no_os_udelay(10);
-					no_os_gpio_set_value(gpio_enable_pin, 0);
-					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-					printf("TXNRX Pulse control - TX: %s\n",
-					       ensm_mode == ENSM_MODE_TX ? "OK" : "Error");
-					no_os_mdelay(1000);
-
-					no_os_gpio_set_value(gpio_enable_pin, 1);
-					no_os_udelay(10);
-					no_os_gpio_set_value(gpio_enable_pin, 0);
-					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-					printf("TXNRX Pulse control - Alert: %s\n",
-					       ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
-					no_os_mdelay(1000);
-				}
+				printf("ad9361_phy->pdata->ensm_pin_pulse_mode\n");
 			} else {
-				while(1) {
-					no_os_gpio_set_value(gpio_txnrx_pin, 0);
-					no_os_udelay(10);
-					no_os_gpio_set_value(gpio_enable_pin, 1);
-					no_os_udelay(10);
-					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-					printf("TXNRX control - RX: %s\n",
-					       ensm_mode == ENSM_MODE_RX ? "OK" : "Error");
-					no_os_mdelay(1000);
-
-					no_os_gpio_set_value(gpio_enable_pin, 0);
-					no_os_udelay(10);
-					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-					printf("TXNRX control - Alert: %s\n",
-					       ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
-					no_os_mdelay(1000);
-
-					no_os_gpio_set_value(gpio_txnrx_pin, 1);
-					no_os_udelay(10);
-					no_os_gpio_set_value(gpio_enable_pin, 1);
-					no_os_udelay(10);
-					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-					printf("TXNRX control - TX: %s\n",
-					       ensm_mode == ENSM_MODE_TX ? "OK" : "Error");
-					no_os_mdelay(1000);
-
-					no_os_gpio_set_value(gpio_enable_pin, 0);
-					no_os_udelay(10);
-					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-					printf("TXNRX control - Alert: %s\n",
-					       ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
-					no_os_mdelay(1000);
-				}
+				printf("ad9361_phy->pdata->ensm_pin_pulse_mode\n");
 			}
 		} else {
 		#endif
@@ -1155,10 +1109,21 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 				/* Transfer the data. */
 				axi_dmac_transfer_start(tx_dmac, &transfer);
 
+<<<<<<< HEAD
 				/* Flush cache data. */
 				// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
 				Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
 			
+=======
+				if(transfer.transfer_done==1){
+					printf("test111\n");
+				}
+
+				/* Flush cache data. */
+				// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
+				Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
+
+>>>>>>> 3945ac91c (axi_dmack 2021_R1, callback из 2021_R2)
 				no_os_mdelay(10);
 			#if 0	
 				status = axi_dmac_transfer_wait_completion(tx_dmac, 1000);
@@ -1174,7 +1139,11 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 				printf("SPI control - Alert: %s\n",
 						ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
 				no_os_mdelay(1000);
+<<<<<<< HEAD
 				// flag =true;
+=======
+				
+>>>>>>> 3945ac91c (axi_dmack 2021_R1, callback из 2021_R2)
 			#endif	
 			}
 		#if 0

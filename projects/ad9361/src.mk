@@ -12,7 +12,6 @@
 # Добавляем путь к liquid-dsp
 LIQUID_PATH = /home/nsv/liquid-dsp
 
-# ДОБАВЬТЕ ЭТУ СТРОКУ ЗДЕСЬ (в самом начале, до всех определений):
 CFLAGS += -I$(PROJECT)/include
 CFLAGS += -I$(LIQUID_PATH)/include
 CFLAGS += -I$(LIQUID_PATH)/src
