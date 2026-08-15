@@ -99,11 +99,9 @@ static uint8_t out_buff[MAX_SIZE_BASE_ADDR];
 /************************ Variables Definitions *******************************/
 /******************************************************************************/
 
-<<<<<<< HEAD
-=======
+
 #define ADC_DMA_IRQ_EXAMPLE
 
->>>>>>> 3945ac91c (axi_dmack 2021_R1, callback из 2021_R2)
 #define FRAME_LEN LIQUID_FRAME64_LEN  // 1440
 
 #if defined(DAC_DMA_EXAMPLE) || defined(IIO_SUPPORT)
@@ -543,8 +541,6 @@ void convert_rx_buffer(uint32_t *src, float complex *dst, size_t len) {
                  I * ((float)q_val * SCALE);
     }
 }
-<<<<<<< HEAD
-=======
 
 // 
 void axi_dmac_dev_to_mem_isr_wrapper(void *ctx, uint32_t event, void *extra)
@@ -561,7 +557,6 @@ void axi_dmac_mem_to_dev_isr_wrapper(void *ctx, uint32_t event, void *extra)
     (void)extra;
     axi_dmac_mem_to_dev_isr(ctx);
 }
->>>>>>> 3945ac91c (axi_dmack 2021_R1, callback из 2021_R2)
 
 /***************************************************************************//**
  * @brief main
@@ -711,7 +706,7 @@ int main(void)
 	axi_dac_load_custom_data(ad9361_phy->tx_dac, frame_buffer, FRAME_LEN, (uintptr_t)dac_buffer);
 	// Проверка, что данные не изменились после загрузки
 	printf("=== After axi_dac_load_custom_data ===\n");
-	for (i = 0; i < 10; i++) {
+	for (i = 0; i < 20; i+=2) {
 		int16_t i_val = (int16_t)(dac_buffer[i] & 0xFFFF);
 		int16_t q_val = (int16_t)((dac_buffer[i] >> 16) & 0xFFFF);
 		printf("dac_buffer[%d]: I=%6d, Q=%6d\n", i, i_val, q_val);
@@ -816,11 +811,7 @@ int main(void)
 		// Transfer done flag
 		.transfer_done = 0,
 		// Signal transfer mode
-<<<<<<< HEAD
 		.cyclic = NO, // CYCLIC
-=======
-		.cyclic = CYCLIC, // CYCLIC
->>>>>>> 3945ac91c (axi_dmack 2021_R1, callback из 2021_R2)
 		// Address of data source
 		.src_addr = (uintptr_t)dac_buffer,
 		// Address of data destination
@@ -835,7 +826,7 @@ int main(void)
 	printf("frame_buffer address: 0x%08X\n", (uintptr_t)frame_buffer);
 
 	// Проверка первых 10 семплов в dac_buffer
-	for (i = 0; i < 10; i++) {
+	for (i = 0; i < 20; i+=2) {
 		int16_t i_val = (int16_t)(dac_buffer[i] & 0xFFFF);
 		int16_t q_val = (int16_t)((dac_buffer[i] >> 16) & 0xFFFF);
 		printf("dac_buffer[%d]: I=%6d, Q=%6d\n", i, i_val, q_val);
@@ -847,13 +838,14 @@ int main(void)
 
 	/* Flush cache data. */
 	// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
-<<<<<<< HEAD
-	// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
-=======
-	Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
->>>>>>> 3945ac91c (axi_dmack 2021_R1, callback из 2021_R2)
 
-	no_os_mdelay(1000);
+	// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
+
+	// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
+
+	// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
+
+	// no_os_mdelay(1000);
 
 #endif
 
@@ -871,20 +863,20 @@ int main(void)
 	};
 
 	/* Read the data from the ADC DMA. */
-	axi_dmac_transfer_start(rx_dmac, &read_transfer);
+	// axi_dmac_transfer_start(rx_dmac, &read_transfer);
 
 	/* Wait until transfer finishes */
-	status = axi_dmac_transfer_wait_completion(rx_dmac, 500);
-	if(status < 0)
-		return status;
+	// status = axi_dmac_transfer_wait_completion(rx_dmac, 500);
+	// if(status < 0)
+	// 	return status;
 
 #ifdef XILINX_PLATFORM
 
-	Xil_DCacheInvalidateRange((uintptr_t)adc_buffer, sizeof(adc_buffer));
+	// Xil_DCacheInvalidateRange((uintptr_t)adc_buffer, sizeof(adc_buffer));
 
-	printf("DAC_DMA_EXAMPLE: address=%#lx samples=%lu channels=%u bits=%lu\n",
-	       (uintptr_t)adc_buffer, NO_OS_ARRAY_SIZE(adc_buffer), rx_adc_init.num_channels,
-	       8 * sizeof(adc_buffer[0]));
+	// printf("DAC_DMA_EXAMPLE: address=%#lx samples=%lu channels=%u bits=%lu\n",
+	//        (uintptr_t)adc_buffer, NO_OS_ARRAY_SIZE(adc_buffer), rx_adc_init.num_channels,
+	//        8 * sizeof(adc_buffer[0]));
 #endif
 #endif
 #endif
@@ -1104,17 +1096,15 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 				no_os_mdelay(1);
 			#endif	
 
-				Xil_DCacheFlush();
+				// Xil_DCacheFlush();
 
 				/* Transfer the data. */
 				axi_dmac_transfer_start(tx_dmac, &transfer);
 
-<<<<<<< HEAD
 				/* Flush cache data. */
 				// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
 				Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
 			
-=======
 				if(transfer.transfer_done==1){
 					printf("test111\n");
 				}
@@ -1123,7 +1113,6 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 				// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
 				Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
 
->>>>>>> 3945ac91c (axi_dmack 2021_R1, callback из 2021_R2)
 				no_os_mdelay(10);
 			#if 0	
 				status = axi_dmac_transfer_wait_completion(tx_dmac, 1000);
@@ -1139,11 +1128,7 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 				printf("SPI control - Alert: %s\n",
 						ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
 				no_os_mdelay(1000);
-<<<<<<< HEAD
 				// flag =true;
-=======
-				
->>>>>>> 3945ac91c (axi_dmack 2021_R1, callback из 2021_R2)
 			#endif	
 			}
 		#if 0
