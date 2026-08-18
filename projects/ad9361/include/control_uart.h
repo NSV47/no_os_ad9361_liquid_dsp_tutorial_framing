@@ -8,6 +8,7 @@
 
 #include "xuartps.h"
 
-void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, uint8_t *ReceiveBuffer, uint8_t *SendBuffer, XUartPs *p_Uart);
+void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, 
+    uint8_t *ReceiveBuffer, uint8_t *SendBuffer, XUartPs *p_Uart, bool*);
 //------------------------------------------------
 #endif /* CONTROL_UART_H_ */

@@ -566,7 +566,7 @@ int addUartToInterruptSystem(void);
 void SCUTimer_ISR(void *CallBackRef);
 void Uart_ISR(void *call_back_ref,u32 Event, unsigned int EventData);
 //-----------------------------------------------------------------------
-void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, uint8_t *ReceiveBuffer, uint8_t *SendBuffer, XUartPs *p_Uart);
+// void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, uint8_t *ReceiveBuffer, uint8_t *SendBuffer, XUartPs *p_Uart);
 //----------------------------------------------------------------
 uint32_t timer_counter = 0;
 uint32_t uart_counter=0;
@@ -1114,12 +1114,13 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 			}
 		} else {
 		#endif
-			bool flag=true;
+			bool flagTx=true;
 			init_sec_stage();
 			
 			// uint16_t i = 1;
 			while(1) {
-				uart_control(ad9361_phy, &UartRecvIntrFlag, ReceiveBuffer, SendBuffer, &uart1); //
+				uart_control(ad9361_phy, &UartRecvIntrFlag, ReceiveBuffer, SendBuffer, 
+					&uart1, &flagTx); //
 			#if 0
 				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_RX);
 				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
@@ -1128,8 +1129,8 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 				no_os_mdelay(1000);
 			#endif
 
-			if(flag){
-				flag =false;
+			if(flagTx){
+				flagTx =false;
 				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
 				if(ensm_mode != ENSM_MODE_ALERT){
 

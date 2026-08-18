@@ -1,6 +1,7 @@
 #include "control_uart.h"
 
-void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, uint8_t *ReceiveBuffer, uint8_t *SendBuffer, XUartPs *p_Uart){
+void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, 
+	uint8_t *ReceiveBuffer, uint8_t *SendBuffer, XUartPs *p_Uart, bool *flagTx){
 	//------------------------
 
 	int32_t status;
@@ -13,6 +14,12 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 		{
 			strcpy((char*)SendBuffer, "LED is On\r");
 			//XGpio_DiscreteSet(&Gpio, XGPIO_IR_CH1_MASK, LED2);
+		}
+		else if(strcmp("send frame", (char*)ReceiveBuffer) == 0)
+		{
+			// strcpy((char*)SendBuffer, "LED is Off\r");
+			//XGpio_DiscreteClear(&Gpio, XGPIO_IR_CH1_MASK, LED2);
+			*flagTx=true;
 		}
 		else if(strcmp("LED Off", (char*)ReceiveBuffer) == 0)
 		{
@@ -28,7 +35,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 			print("set ensm X (0: TX | 1: RX | 2: ALERT)\r\n");
 			print("get ensm\r\n");
 			printf("-------Receive Chain Settings---------\n");
-			print("set gain XXX (* 1300 … 4000 MHz|   -3 dB | 71 dB)\r\n");
+			print("set gain XXX (* 1300 пїЅ 4000 MHz|   -3 dB | 71 dB)\r\n");
 			print("get gain\r\n");
 			print("set band XXX\r\n");
 			print("get band\r\n");
@@ -67,7 +74,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 			print("set bist XXXX\r\n");
 			print("get bist\r\n");
 		}
-		else if(strncmp("set value", (char*)ReceiveBuffer, 9) == 0) // считать с нуля
+		else if(strncmp("set value", (char*)ReceiveBuffer, 9) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "set value\r");
 			uint8_t value;
@@ -75,7 +82,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 			printf("value: %d\r\n", value);
 		}
 //-----------------Device Global Settings-------------------------------------------------
-		else if(strncmp("set ensm", (char*)ReceiveBuffer, 8) == 0) // считать с нуля
+		else if(strncmp("set ensm", (char*)ReceiveBuffer, 8) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "set ensm\r");
 			uint8_t value;
@@ -105,16 +112,16 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 			printf("SPI control - ALERT: %s\n", ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
 		}
 //-----------------Receive Chain Settings--------------------------------------------------
-		else if(strncmp("set gain", (char*)ReceiveBuffer, 8) == 0) // считать с нуля
+		else if(strncmp("set gain", (char*)ReceiveBuffer, 8) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			/*
 			 * RX LO Range     Min GAIN  Max Gain
 			 * --------------- --------- ----------
-			 *  70 … 1300 MHz |   -1 dB | 73 dB
+			 *  70 пїЅ 1300 MHz |   -1 dB | 73 dB
 			 * --------------- --------- ----------
-			 * 1300 … 4000 MHz|   -3 dB | 71 dB
+			 * 1300 пїЅ 4000 MHz|   -3 dB | 71 dB
 			 * --------------- --------- ----------
-			 * 4000 … 6000 MHz|  -10 dB | 62 dB
+			 * 4000 пїЅ 6000 MHz|  -10 dB | 62 dB
 			 */
 			strcpy((char*)SendBuffer, "set gain\r");
 			int32_t value;
@@ -153,7 +160,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 			printf("gain_db_1: %lu\n", gain_db_1);
 		}
 //-----------------------------------------------------------------------------------------
-		else if(strncmp("set band", (char*)ReceiveBuffer, 8) == 0) // считать с нуля
+		else if(strncmp("set band", (char*)ReceiveBuffer, 8) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "set band\r");
 			uint32_t value;
@@ -177,7 +184,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 			printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 		}
 //-----------------------------------------------------------------------------------------
-		else if(strncmp("set samp", (char*)ReceiveBuffer, 8) == 0) // считать с нуля
+		else if(strncmp("set samp", (char*)ReceiveBuffer, 8) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "set samp\r");
 			uint32_t value;
@@ -201,7 +208,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 			printf("sampling_freq_hz_rx: %lu\n", sampling_freq_hz_rx);
 		}
 //-----------------------------------------------------------------------------------------
-		else if(strncmp("set rxlo", (char*)ReceiveBuffer, 8) == 0) // считать с нуля
+		else if(strncmp("set rxlo", (char*)ReceiveBuffer, 8) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "set rxlo\r");
 			uint64_t value;
@@ -253,7 +260,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 			}
 		}
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get gcmo", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get gcmo", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get gcmo\r");
 			uint8_t gc_mode_0=77;
@@ -281,7 +288,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 
 		}
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get rxfi", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get rxfi", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get rxfi\r");
 			uint8_t rx_fir=77;
@@ -305,7 +312,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 			}
 		}
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get rftr", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get rftr", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get rftr\r");
 			uint8_t rx_rfdc_track = 77;
@@ -329,7 +336,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 			}
 		}
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get bbtr", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get bbtr", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get bbtr\r");
 			uint8_t rx_bbdc_track = 77;
@@ -353,7 +360,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 			}
 		}
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get qutr", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get qutr", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get qutr\r");
 			uint8_t rx_quad_track = 77;
@@ -377,7 +384,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 			}
 		}
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get rxin", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get rxin", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get rxin\r");
 			uint32_t rx_rf_port_input = 777;
@@ -405,7 +412,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 		 * int32_t ad9361_rx_lo_powerdown(struct ad9361_rf_phy *phy, uint8_t option)
 		 */
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get rxlp", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get rxlp", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get rxlp\r");
 			uint8_t rx_lo_power=77;
@@ -417,7 +424,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 		 * int32_t ad9361_set_tx_attenuation(struct ad9361_rf_phy *phy, uint8_t ch, uint32_t attenuation_mdb)
 		 */
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get txat", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get txat", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get txat\r");
 			uint32_t attenuation_mdb_0=777;
@@ -432,7 +439,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 		 * int32_t ad9361_set_tx_rf_bandwidth(struct ad9361_rf_phy *phy, uint32_t  bandwidth_hz)
 		 */
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get txba", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get txba", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get txba\r");
 			uint32_t bandwidth_hz_tx=777;
@@ -444,7 +451,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 		 * int32_t ad9361_set_tx_sampling_freq(struct ad9361_rf_phy *phy, uint32_t sampling_freq_hz)
 		 */
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get txsa", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get txsa", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get txsa\r");
 			uint32_t sampling_freq_hz_tx=777;
@@ -453,7 +460,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 		}
 
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get txlf", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get txlf", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get txlf\r");
 			uint64_t lo_freq_hz_tx=777;
@@ -481,7 +488,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 		 * int32_t ad9361_set_tx_fir_en_dis(struct ad9361_rf_phy *phy, uint8_t en_dis)
 		 */
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get txfi", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get txfi", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get txfi\r");
 			uint8_t tx_fir=77;
@@ -489,7 +496,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 			printf("tx_fir: %d\n", tx_fir);
 		}
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get txrs", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get txrs", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get txrs\r");
 			uint32_t rssi_db_tx_1000_ch0=777;
@@ -504,7 +511,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 		 * int32_t ad9361_set_tx_rf_port_output (struct ad9361_rf_phy *phy, uint32_t mode)
 		 */
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get txou", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get txou", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get txou\r");
 			uint32_t tx_rf_port_output=777;
@@ -516,7 +523,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 		 * int32_t ad9361_set_tx_auto_cal_en_dis (struct ad9361_rf_phy *phy, uint8_t en_dis)
 		 */
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get txac", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get txac", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get txac\r");
 			uint8_t tx_auto_cal=77;
@@ -544,7 +551,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 		 * int32_t ad9361_tx_lo_powerdown(struct ad9361_rf_phy *phy, uint8_t option)
 		 */
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get txlp", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get txlp", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get txlp\r");
 			uint8_t tx_lo_power=77;
@@ -556,7 +563,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 		 * int32_t ad9361_set_trx_path_clks(struct ad9361_rf_phy *phy, uint32_t *rx_path_clks,uint32_t *tx_path_clks)
 		 */
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get trxp", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get trxp", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get trxp\r");
 			uint32_t rx_path_clks[] = {0, 0, 0, 0, 0, 0};
@@ -582,7 +589,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 		 * int32_t ad9361_set_trx_rate_gov (struct ad9361_rf_phy *phy, uint32_t rate_gov)
 		 */
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get trxr", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get trxr", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get trxr\r");
 			uint32_t get_trx_rate_gov = 77;
@@ -606,7 +613,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 		 * int32_t ad9361_do_dcxo_tune_fine(struct ad9361_rf_phy *phy, uint32_t fine)
 		 */
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get temp", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get temp", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			strcpy((char*)SendBuffer, "get temp\r");
 			int32_t temp1;
@@ -614,7 +621,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 			printf("temperature: %ld\n", temp1);
 		}
 //-----------------------------------------------------------------------------------------
-		else if(strncmp("set bist", (char*)ReceiveBuffer, 8) == 0) // считать с нуля
+		else if(strncmp("set bist", (char*)ReceiveBuffer, 8) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			/*
 			 *  int32_t ad9361_bist_tone(struct ad9361_rf_phy *phy, enum ad9361_bist_mode mode, uint32_t freq_Hz, uint32_t level_dB, uint32_t mask)
@@ -696,7 +703,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, u
 			printf("set_bist_tone: %d %ld %ld %ld\n", mode, freq_Hz, level_dB, mask);
 		}
 //-----------------------------------------------------------------------------------------
-		else if(strcmp("get bist", (char*)ReceiveBuffer) == 0) // считать с нуля
+		else if(strcmp("get bist", (char*)ReceiveBuffer) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			/*
 			 *  void ad9361_get_bist_tone(struct ad9361_rf_phy *phy, enum ad9361_bist_mode *mode, uint32_t *freq_Hz, uint32_t *level_dB, uint32_t *mask)
