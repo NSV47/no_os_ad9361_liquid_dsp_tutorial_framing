@@ -19,6 +19,7 @@ CFLAGS += -DARM_CPU=1
 CFLAGS += -DLIQUID_USE_COMPLEX_H=1
 
 SRCS += $(PROJECT)/src/main.c
+SRCS += $(PROJECT)/src/control_uart.c
 
 SRCS += $(DRIVERS)/rf-transceiver/ad9361/ad9361_api.c \
 	$(DRIVERS)/rf-transceiver/ad9361/ad9361.c \

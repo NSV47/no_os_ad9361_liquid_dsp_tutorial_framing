@@ -95,6 +95,13 @@ static uint8_t out_buff[MAX_SIZE_BASE_ADDR];
 
 #include "liquid.h"
 
+#include "xil_printf.h"
+#include <stdio.h>
+#include "xscugic.h"
+#include "xscutimer.h"
+#include "xuartps.h"
+
+#include "../include/control_uart.h"
 /******************************************************************************/
 /************************ Variables Definitions *******************************/
 /******************************************************************************/
@@ -516,6 +523,62 @@ struct ad9361_rf_phy *ad9361_phy;
 #ifdef FMCOMMS5
 struct ad9361_rf_phy *ad9361_phy_b;
 #endif
+
+//-----------------------------------------------------------------------
+void init_sec_stage();
+
+// SCU timer settings
+#define SCU_TIMER_VALUE		(0x00000D05) // 10us @ 667MHz/2
+
+// Interrupt settings
+#define SCU_TIMER_INTR_PRI	(0xA0)
+#define SCU_TIMER_INTR_TRIG	(0x01)
+
+#define UART_INTR_PRI		(0xB0)
+#define UART_INTR_TRIG		(0x01)
+
+//------------------------------------
+#define LENGHT  32
+//------------------------------------
+
+/*-------------------------------*/
+/* Driver instances and pointers */
+/*-------------------------------*/
+static XScuTimer SCUTimer;
+static XScuTimer *p_XScuTimer = &SCUTimer;
+
+static XUartPs uart1;
+static XUartPs *p_Uart = &uart1;
+
+static XScuGic xInterruptController;
+static XScuGic *p_xInterruptController = &xInterruptController;
+
+// Initialization
+int Init_GIC(void);
+int Init_SCUTimer(void);
+int Init_Uart(void);
+
+// Interrupt system
+int addScuTimerToInterruptSystem(void);
+int addUartToInterruptSystem(void);
+
+// Interrupt handlers
+void SCUTimer_ISR(void *CallBackRef);
+void Uart_ISR(void *call_back_ref,u32 Event, unsigned int EventData);
+//-----------------------------------------------------------------------
+void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag, uint8_t *ReceiveBuffer, uint8_t *SendBuffer, XUartPs *p_Uart);
+//----------------------------------------------------------------
+uint32_t timer_counter = 0;
+uint32_t uart_counter=0;
+uint8_t TimerExpired = 0;
+
+u8 UartRecvIntrFlag = 0;
+
+u8 SendBuffer[LENGHT];
+u8 ReceiveBuffer[LENGHT];
+
+u8 ReceiveBufferPtr = 0;
+//----------------------------------------------------------------
 
 // user-defined static callback function
 static int mycallback(unsigned char *  _header,
@@ -1052,8 +1115,11 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 		} else {
 		#endif
 			bool flag=true;
+			init_sec_stage();
+			
 			// uint16_t i = 1;
 			while(1) {
+				uart_control(ad9361_phy, &UartRecvIntrFlag, ReceiveBuffer, SendBuffer, &uart1); //
 			#if 0
 				ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_RX);
 				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
@@ -1168,4 +1234,230 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 #endif
 
 	return 0;
+}
+
+void init_sec_stage(){
+	/* Initialize SCUGIC */
+	if( Init_GIC() == XST_SUCCESS)
+	{
+		xil_printf("\nSCUGIC initialized \r\n");
+	}
+
+	/* Initialize SCU Timer */
+#if 1
+	if (Init_SCUTimer() == XST_SUCCESS)
+	{
+		xil_printf("SCU Timer initialized \r\n");
+	}
+#endif
+
+	/* Initialize UART0 */
+	if(Init_Uart() == XST_SUCCESS)
+	{
+		xil_printf("Uart initialized \r\n");
+	}
+
+	/* Add SCU Timer to interrupt system */
+#if 1
+	if (addScuTimerToInterruptSystem() == XST_SUCCESS)
+	{
+		xil_printf("SCU Timer added to interrupt system \r\n");
+	}
+#endif
+
+	/* Add UART0 to interrupt system */
+	if (addUartToInterruptSystem() == XST_SUCCESS)
+	{
+		xil_printf("Uart added to interrupt system \r\n");
+	}
+
+	/* Enable interrupts */
+	xil_printf("Enabling interrupts \r\n");
+	Xil_ExceptionEnable();
+#if 1
+	/* Start SCU timer */
+	xil_printf("Starting the SCU Timer \r\n");
+	XScuTimer_Start(p_XScuTimer);
+#endif
+	xil_printf("Entering main loop \r\n");
+}
+
+void SCUTimer_ISR(void *CallBackRef)
+{
+	XScuTimer *TimerInstancePtr = (XScuTimer *) CallBackRef;
+
+	if (XScuTimer_IsExpired(p_XScuTimer))
+	{
+		XScuTimer_ClearInterruptStatus(TimerInstancePtr);
+		TimerExpired++;
+		if (TimerExpired == 1)
+		{
+			timer_counter++;
+			TimerExpired=0;
+			XScuTimer_EnableInterrupt(TimerInstancePtr);
+		}
+	}
+
+}
+
+
+void Uart_ISR(void *call_back_ref,u32 Event, unsigned int EventData)
+{
+#if 0
+	uint8_t cBuffer;
+	uint8_t flag = 0;
+	uint8_t count;
+	UartRecvIntrFlag = 1;
+	if (Event == XUARTPS_EVENT_RECV_DATA)
+	{
+		count = EventData;
+		XUartPs_Recv(p_Uart, &cBuffer, 1); //read the data  available in UART receive buffer
+		flag = 1; //Set up the flag
+	}
+#endif
+
+	if (Event == XUARTPS_EVENT_RECV_DATA)
+	{
+		if(ReceiveBuffer[ReceiveBufferPtr] == '\0')
+		{
+			ReceiveBufferPtr = 0;
+			UartRecvIntrFlag = 1;
+		}
+		else if(++ReceiveBufferPtr == 32)
+		{
+			ReceiveBufferPtr = 0;
+		}
+	}
+
+	//XUartLite_Recv(&Uart, (ReceiveBuffer ReceiveBufferPtr), 1);
+	XUartPs_Recv(p_Uart, (ReceiveBuffer+ReceiveBufferPtr), 1); //read the data  available in UART receive buffer
+}
+
+int Init_GIC(void)
+{
+	XScuGic_Config *p_GICConfig = NULL;
+
+	int status;
+	p_GICConfig = XScuGic_LookupConfig(XPAR_PS7_SCUGIC_0_DEVICE_ID);
+	if (p_GICConfig == NULL)
+	{
+		status = XST_FAILURE;
+		return status;
+	}
+
+	status = XScuGic_CfgInitialize(p_xInterruptController, p_GICConfig, p_GICConfig->CpuBaseAddress);
+
+	status = XScuGic_SelfTest(p_xInterruptController);
+	if (status != XST_SUCCESS)
+	{
+		xil_printf("GIC config init failed \r\n");
+		return XST_FAILURE;
+	}
+
+ 	Xil_ExceptionInit();
+
+ 	Xil_ExceptionRegisterHandler(XIL_EXCEPTION_ID_IRQ_INT,(Xil_ExceptionHandler)XScuGic_InterruptHandler,p_xInterruptController);
+	return XST_SUCCESS;
+}
+
+int Init_SCUTimer(void)
+{
+	XScuTimer_Config *p_SCUTimerConfig = NULL;
+
+	int status;
+	p_SCUTimerConfig = XScuTimer_LookupConfig(XPAR_PS7_SCUTIMER_0_DEVICE_ID);
+ 	if (p_SCUTimerConfig == NULL)
+	{
+ 		status = XST_FAILURE;
+ 		return status;
+	}
+	status = XScuTimer_CfgInitialize(p_XScuTimer, p_SCUTimerConfig, p_SCUTimerConfig->BaseAddr);
+	if (status != XST_SUCCESS){
+		xil_printf("SCU Timer cfg init failed \r\n");
+		return status;
+	}
+	status = XScuTimer_SelfTest(p_XScuTimer);
+	if (status != XST_SUCCESS){
+		xil_printf("SCU Timer cfg init failed \r\n");
+		return status;
+	}
+	XScuTimer_EnableInterrupt(p_XScuTimer);
+ 	XScuTimer_EnableAutoReload(p_XScuTimer);
+	XScuTimer_LoadTimer(p_XScuTimer, SCU_TIMER_VALUE);
+
+	return XST_SUCCESS;
+
+}
+
+int Init_Uart(void)
+{
+	XUartPs_Config *p_UartConfig = NULL;
+
+	int status;
+	u32 IntrMask;
+
+	p_UartConfig = XUartPs_LookupConfig(XPAR_PS7_UART_1_DEVICE_ID);
+
+	if (p_UartConfig == NULL)
+	{
+		status = XST_FAILURE;
+		return status;
+	}
+	status = XUartPs_CfgInitialize(p_Uart, p_UartConfig, p_UartConfig->BaseAddress);
+	if (status != XST_SUCCESS)
+	{
+		xil_printf("Uart config init failed \r\n");
+		return XST_FAILURE;
+	}
+	status = XUartPs_SelfTest(p_Uart);
+	if (status != XST_SUCCESS)
+	{
+		return status;
+	}
+
+	IntrMask = XUARTPS_IXR_RXOVR | XUARTPS_IXR_RXFULL | XUARTPS_IXR_OVER;
+
+	if (p_Uart->Platform == XPLAT_ZYNQ_ULTRA_MP)
+	{
+		IntrMask |= XUARTPS_IXR_RBRK;
+	}
+
+	XUartPs_SetInterruptMask(p_Uart, IntrMask);
+
+	// Set FIFO threshold.
+	XUartPs_SetFifoThreshold(p_Uart, 1);
+
+	/* Set the UART in Normal Mode */
+	XUartPs_SetOperMode(p_Uart, XUARTPS_OPER_MODE_NORMAL);
+
+	return XST_SUCCESS;
+
+}
+
+int addScuTimerToInterruptSystem(void)
+{
+	int status;
+	status = XScuGic_Connect(p_xInterruptController,XPAR_PS7_SCUTIMER_0_INTR,(Xil_ExceptionHandler) SCUTimer_ISR,(void *) p_XScuTimer);
+	if (status != XST_SUCCESS)
+	{
+		return XST_FAILURE;
+	}
+	XScuGic_SetPriorityTriggerType(p_xInterruptController,XPAR_PS7_SCUTIMER_0_INTR,SCU_TIMER_INTR_PRI,SCU_TIMER_INTR_TRIG);
+	XScuGic_Enable(p_xInterruptController, XPAR_PS7_SCUTIMER_0_INTR);
+	return status;
+}
+
+int addUartToInterruptSystem(void)
+{
+	int status;
+
+		status = XScuGic_Connect(p_xInterruptController,XPAR_PS7_UART_1_INTR,(Xil_ExceptionHandler)XUartPs_InterruptHandler ,(void *) p_Uart); //
+		if (status != XST_SUCCESS)
+		{
+			return XST_FAILURE;
+		}
+		XScuGic_SetPriorityTriggerType(p_xInterruptController,XPAR_PS7_UART_1_INTR,UART_INTR_PRI,UART_INTR_TRIG);
+		XUartPs_SetHandler(p_Uart, (XUartPs_Handler)Uart_ISR, p_xInterruptController);
+		XScuGic_Enable(p_xInterruptController, XPAR_PS7_UART_1_INTR);
+		return status;
 }
