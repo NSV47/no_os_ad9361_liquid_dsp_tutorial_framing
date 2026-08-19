@@ -518,31 +518,32 @@ static int mycallback(unsigned char *  _header,
                       framesyncstats_s _stats,
                       void *           _userdata)
 {
-    printf("***** callback invoked!\n");
-	printf("    header  (%s)\n",  _header_valid ? "valid" : "INVALID");
-    printf("    payload (%s)\n", _payload_valid ? "valid" : "INVALID");
-    framesyncstats_print(&_stats);
-#if 0
-	printf("Hex: ");
-    for(uint8_t i=0;i<_payload_len &&i<64;i++){
-        printf("%02X", _payload[i]);
-    }
-    printf("\n");
-#endif    
-	printf("\nASCII: ");
-    for(unsigned int i = 0; i < _payload_len && i < 64; i++) {
-        if(_payload[i] >= 32 && _payload[i] <= 126) {
-            printf("%c", _payload[i]);
-        } else {
-            printf(".");
-        }
-    }
-    printf("\n");
+    if(_header_valid){
+		printf("***** callback invoked!\n");
+		printf("    header  (%s)\n",  _header_valid ? "valid" : "INVALID");
+		printf("    payload (%s)\n", _payload_valid ? "valid" : "INVALID");
+		framesyncstats_print(&_stats);
+	#if 0
+		printf("Hex: ");
+		for(uint8_t i=0;i<_payload_len &&i<64;i++){
+			printf("%02X", _payload[i]);
+		}
+		printf("\n");
+	#endif    
+		printf("\nASCII: ");
+		for(unsigned int i = 0; i < _payload_len && i < 64; i++) {
+			if(_payload[i] >= 32 && _payload[i] <= 126) {
+				printf("%c", _payload[i]);
+			} else {
+				printf(".");
+			}
+		}
+		printf("\n");
 
-    // type-cast, de-reference, and increment frame counter
-    unsigned int * counter = (unsigned int *) _userdata;
-    (*counter)++;
-
+		// type-cast, de-reference, and increment frame counter
+		unsigned int * counter = (unsigned int *) _userdata;
+		(*counter)++;
+	}
     return 0;
 }
 
