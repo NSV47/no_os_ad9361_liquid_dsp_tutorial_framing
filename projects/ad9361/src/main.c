@@ -519,6 +519,28 @@ static int mycallback(unsigned char *  _header,
                       void *           _userdata)
 {
     printf("***** callback invoked!\n");
+	printf("    header  (%s)\n",  _header_valid ? "valid" : "INVALID");
+    printf("    payload (%s)\n", _payload_valid ? "valid" : "INVALID");
+    // framesyncstats_print(&_stats);
+	printf("Hex: ");
+    for(uint8_t i=0;i<_payload_len &&i<64;i++){
+        printf("%02X", _payload[i]);
+    }
+    printf("\n");
+    printf("\nASCII: ");
+    for(unsigned int i = 0; i < _payload_len && i < 64; i++) {
+        if(_payload[i] >= 32 && _payload[i] <= 126) {
+            printf("%c", _payload[i]);
+        } else {
+            printf(".");
+        }
+    }
+    printf("\n");
+
+    // type-cast, de-reference, and increment frame counter
+    unsigned int * counter = (unsigned int *) _userdata;
+    (*counter)++;
+
     return 0;
 }
 
@@ -550,6 +572,13 @@ void convert_adc_buffer(uint16_t *src, float complex *dst, size_t len) {
 int main(void)
 {
 
+	// options
+    unsigned int frame_counter   =   0;     // userdata passed to callback
+    float        phase_offset    =   0.3f;  // carrier phase offset
+    float        frequency_offset=   0.02f; // carrier frequency offset
+    float        SNRdB           =  10.0f;  // signal-to-noise ratio [dB]
+    float        noise_floor     = -40.0f;  // noise floor [dB]
+
 	// allocate memory for arrays
     unsigned char header[8];                    // data header
     unsigned char payload[64];                  // data payload
@@ -561,7 +590,7 @@ int main(void)
     framegen64_print(fg);
 
 	// create frame synchronizer using default properties
-    framesync64 fs = framesync64_create(mycallback, NULL);
+    framesync64 fs = framesync64_create(mycallback, (void*)&frame_counter);
     framesync64_print(fs);
 
     // initialize header, payload
