@@ -521,13 +521,15 @@ static int mycallback(unsigned char *  _header,
     printf("***** callback invoked!\n");
 	printf("    header  (%s)\n",  _header_valid ? "valid" : "INVALID");
     printf("    payload (%s)\n", _payload_valid ? "valid" : "INVALID");
-    // framesyncstats_print(&_stats);
+    framesyncstats_print(&_stats);
+#if 0
 	printf("Hex: ");
     for(uint8_t i=0;i<_payload_len &&i<64;i++){
         printf("%02X", _payload[i]);
     }
     printf("\n");
-    printf("\nASCII: ");
+#endif    
+	printf("\nASCII: ");
     for(unsigned int i = 0; i < _payload_len && i < 64; i++) {
         if(_payload[i] >= 32 && _payload[i] <= 126) {
             printf("%c", _payload[i]);
@@ -995,98 +997,12 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 	#if 1
 	if (!ad9361_phy->pdata->fdd) {
 		if (ad9361_phy->pdata->ensm_pin_ctrl) {
-			gpio_init.number = GPIO_ENABLE_PIN;
-			status = no_os_gpio_get(&gpio_enable_pin, &gpio_init);
-			if (status != 0) {
-				printf("no_os_gpio_get() error: %"PRIi32"\n", status);
-				return status;
-			}
-			no_os_gpio_direction_output(gpio_enable_pin, 1);
-			gpio_init.number = GPIO_TXNRX_PIN;
-			status = no_os_gpio_get(&gpio_txnrx_pin, &gpio_init);
-			if (status != 0) {
-				printf("no_os_gpio_get() error: %"PRIi32"\n", status);
-				return status;
-			}
-			no_os_gpio_direction_output(gpio_txnrx_pin, 0);
-			no_os_udelay(10);
-			ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-			printf("TXNRX control - Alert: %s\n",
-			       ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
-			no_os_mdelay(1000);
+			printf("ad9361_phy->pdata->ensm_pin_ctrl\n");
 
 			if (ad9361_phy->pdata->ensm_pin_pulse_mode) {
-				while(1) {
-					no_os_gpio_set_value(gpio_txnrx_pin, 0);
-					no_os_udelay(10);
-					no_os_gpio_set_value(gpio_enable_pin, 1);
-					no_os_udelay(10);
-					no_os_gpio_set_value(gpio_enable_pin, 0);
-					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-					printf("TXNRX Pulse control - RX: %s\n",
-					       ensm_mode == ENSM_MODE_RX ? "OK" : "Error");
-					no_os_mdelay(1000);
-
-					no_os_gpio_set_value(gpio_enable_pin, 1);
-					no_os_udelay(10);
-					no_os_gpio_set_value(gpio_enable_pin, 0);
-					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-					printf("TXNRX Pulse control - Alert: %s\n",
-					       ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
-					no_os_mdelay(1000);
-
-					no_os_gpio_set_value(gpio_txnrx_pin, 1);
-					no_os_udelay(10);
-					no_os_gpio_set_value(gpio_enable_pin, 1);
-					no_os_udelay(10);
-					no_os_gpio_set_value(gpio_enable_pin, 0);
-					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-					printf("TXNRX Pulse control - TX: %s\n",
-					       ensm_mode == ENSM_MODE_TX ? "OK" : "Error");
-					no_os_mdelay(1000);
-
-					no_os_gpio_set_value(gpio_enable_pin, 1);
-					no_os_udelay(10);
-					no_os_gpio_set_value(gpio_enable_pin, 0);
-					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-					printf("TXNRX Pulse control - Alert: %s\n",
-					       ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
-					no_os_mdelay(1000);
-				}
+				printf("ad9361_phy->pdata->ensm_pin_pulse_mode\n");
 			} else {
-				while(1) {
-					no_os_gpio_set_value(gpio_txnrx_pin, 0);
-					no_os_udelay(10);
-					no_os_gpio_set_value(gpio_enable_pin, 1);
-					no_os_udelay(10);
-					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-					printf("TXNRX control - RX: %s\n",
-					       ensm_mode == ENSM_MODE_RX ? "OK" : "Error");
-					no_os_mdelay(1000);
-
-					no_os_gpio_set_value(gpio_enable_pin, 0);
-					no_os_udelay(10);
-					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-					printf("TXNRX control - Alert: %s\n",
-					       ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
-					no_os_mdelay(1000);
-
-					no_os_gpio_set_value(gpio_txnrx_pin, 1);
-					no_os_udelay(10);
-					no_os_gpio_set_value(gpio_enable_pin, 1);
-					no_os_udelay(10);
-					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-					printf("TXNRX control - TX: %s\n",
-					       ensm_mode == ENSM_MODE_TX ? "OK" : "Error");
-					no_os_mdelay(1000);
-
-					no_os_gpio_set_value(gpio_enable_pin, 0);
-					no_os_udelay(10);
-					ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
-					printf("TXNRX control - Alert: %s\n",
-					       ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
-					no_os_mdelay(1000);
-				}
+				printf("!ad9361_phy->pdata->ensm_pin_pulse_mode");
 			}
 		} else {
 		#endif
