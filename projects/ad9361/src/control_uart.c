@@ -18,6 +18,7 @@ void uart_control(struct ad9361_rf_phy *ad9361_phy, uint8_t *UartRecvIntrFlag,
 		else if(strcmp("send frame", (char*)ReceiveBuffer) == 0)
 		{
 			// strcpy((char*)SendBuffer, "LED is Off\r");
+			strcpy((char*)SendBuffer, "send frame\r\n");
 			//XGpio_DiscreteClear(&Gpio, XGPIO_IR_CH1_MASK, LED2);
 			*flagTx=true;
 		}
