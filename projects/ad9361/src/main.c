@@ -107,13 +107,13 @@ static uint8_t out_buff[MAX_SIZE_BASE_ADDR];
 /******************************************************************************/
 
 
-#define ADC_DMA_IRQ_EXAMPLE
+//#define ADC_DMA_IRQ_EXAMPLE
 
 #define FRAME_LEN LIQUID_FRAME64_LEN  // 1440
 
 #if defined(DAC_DMA_EXAMPLE) || defined(IIO_SUPPORT)
 // uint32_t dac_buffer[DAC_BUFFER_SAMPLES] __attribute__ ((aligned));
-uint32_t dac_buffer[LIQUID_FRAME64_LEN] __attribute__ ((aligned));
+uint32_t dac_buffer[LIQUID_FRAME64_LEN*2] __attribute__ ((aligned));
 uint16_t adc_buffer[ADC_BUFFER_SAMPLES * ADC_CHANNELS] __attribute__ ((
 			aligned));
 #endif
@@ -224,7 +224,7 @@ AD9361_InitParam default_init_param = {
 	0,		//ensm_enable_txnrx_control_enable *** adi,ensm-enable-txnrx-control-enable
 	/* LO Control */
 	433920000UL,	//rx_synthesizer_frequency_hz *** adi,rx-synthesizer-frequency-hz
-	433919805UL,	//tx_synthesizer_frequency_hz *** adi,tx-synthesizer-frequency-hz
+	433920000UL,	//tx_synthesizer_frequency_hz *** adi,tx-synthesizer-frequency-hz
 	1,				//tx_lo_powerdown_managed_enable *** adi,tx-lo-powerdown-managed-enable
 	/* Rate & BW Control */
 	{983040000, 245760000, 122880000, 61440000, 30720000, 30720000},// rx_path_clock_frequencies[6] *** adi,rx-path-clock-frequencies
@@ -685,6 +685,13 @@ int main(void)
     float normalize_gain = 0.9f / max_amp;
     printf("Normalize gain: %.3f\n", normalize_gain);
 
+	// Создаем массив для 16-битных данных (I и Q чередуются)
+	uint32_t *dac_data_32bit = (uint32_t*)malloc(FRAME_LEN * 2 * sizeof(uint32_t));
+	if (!dac_data_32bit) {
+		printf("Error allocating dac_data_32bit\n");
+		return -1;
+	}
+
 	#if 1
 	// выделяем память для DMA (убедитесь, что это согласовано с кешем)
 	uint32_t *frame_buffer = (uint32_t*)malloc(buf_len * sizeof(uint32_t));
@@ -707,6 +714,14 @@ int main(void)
 		int16_t i_val = (int16_t)(i_norm * 32767.0f);
         int16_t q_val = (int16_t)(q_norm * 32767.0f);
 
+		// Проверка переполнения
+		if (i_val > 32767 || i_val < -32768) {
+			printf("WARNING: i_val overflow at %d: %d\n", i, i_val);
+		}
+		if (q_val > 32767 || q_val < -32768) {
+			printf("WARNING: q_val overflow at %d: %d\n", i, q_val);
+		}
+
 		// Упаковываем в uint32_t
 		frame_buffer[i] = ((uint32_t)(q_val & 0xFFFF) << 16) | (uint32_t)(i_val & 0xFFFF);
 	}
@@ -717,7 +732,7 @@ int main(void)
 	uint8_t byteHigh = (val >> 8);      // младшие байты отсекутся при сдвиге
 	#endif
 	// print a few of the generated frame samples to the screen
-    for (i=0; i<10; i++){
+    for (i=0; i<buf_len; i++){
 		int16_t i_val = (int16_t)frame_buffer[i] & 0xffff;       // берём маской младший байт, 0xff == 0b11111111
 		int16_t q_val = (int16_t)((frame_buffer[i] >> 16) & 0xFFFF);      // младшие байты отсекутся при сдвиге
         float i_float = (float)i_val / 32767.0f / normalize_gain;
@@ -730,6 +745,15 @@ int main(void)
 		
 		printf("%3u : %6d + j*%6d  (float: %+8.6f + j*%+8.6f)\n", 
 			i, i_val, q_val, i_float, q_float);
+	}
+
+	// Заполняем чередующимися I и Q
+	for (i = 0; i < FRAME_LEN; i++) {
+		// TX1: ваши данные
+		dac_data_32bit[i] = frame_buffer[i];
+		// TX2: нули
+		// dac_data_32bit[i * 2 + 1] = 0;
+
 	}
 
 	float complex *rx_samples = (float complex*)malloc(1440 * sizeof(float complex));
@@ -813,9 +837,12 @@ int main(void)
 	}
 	// memcpy(dac_buffer, frame_buffer, FRAME_LEN * sizeof(uint32_t));
 	axi_dac_load_custom_data(ad9361_phy->tx_dac, frame_buffer, FRAME_LEN, (uintptr_t)dac_buffer);
+	// Теперь загружаем с правильным количеством (FRAME_LEN * 2)
+	// axi_dac_load_custom_data(ad9361_phy->tx_dac, dac_data_32bit, FRAME_LEN * 2, (uintptr_t)dac_buffer);
+	// memcpy(dac_buffer, frame_buffer, FRAME_LEN * sizeof(uint32_t));
 	// Проверка, что данные не изменились после загрузки
 	printf("=== After axi_dac_load_custom_data ===\n");
-	for (i = 0; i < 20; i+=2) {
+	for (i = 0; i < LIQUID_FRAME64_LEN*2; i++) {
 		int16_t i_val = (int16_t)(dac_buffer[i] & 0xFFFF);
 		int16_t q_val = (int16_t)((dac_buffer[i] >> 16) & 0xFFFF);
 		printf("dac_buffer[%d]: I=%6d, Q=%6d\n", i, i_val, q_val);
@@ -916,7 +943,7 @@ int main(void)
 	struct axi_dma_transfer transfer = {
 		// Number of bytes to write/read
 		// .size = sizeof(sine_lut_iq),
-		.size = FRAME_LEN * sizeof(uint32_t),
+		.size = FRAME_LEN * 2 * sizeof(uint32_t),
 		// Transfer done flag
 		.transfer_done = 0,
 		// Signal transfer mode
@@ -935,7 +962,7 @@ int main(void)
 	printf("frame_buffer address: 0x%08X\n", (uintptr_t)frame_buffer);
 
 	// Проверка первых 10 семплов в dac_buffer
-	for (i = 0; i < 20; i+=2) {
+	for (i = 0; i < 20; i++) {
 		int16_t i_val = (int16_t)(dac_buffer[i] & 0xFFFF);
 		int16_t q_val = (int16_t)((dac_buffer[i] >> 16) & 0xFFFF);
 		printf("dac_buffer[%d]: I=%6d, Q=%6d\n", i, i_val, q_val);
@@ -1209,7 +1236,7 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 				ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
 				printf("SPI control - TX: %s\n",
 						ensm_mode == ENSM_MODE_TX ? "OK" : "Error");
-				no_os_mdelay(1);
+				no_os_mdelay(10);
 			#endif	
 				uint16_t count_tx = 100;
 				while(count_tx--){ // count_tx--
@@ -1222,11 +1249,11 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 					// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
 					Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
 
-					no_os_mdelay(10);
+					// no_os_mdelay(10);
 
 					if(count_tx==0){
 						// Проверка первых 10 семплов в dac_buffer
-						for (i = 0; i < 20; i+=2) {
+						for (i = 0; i < 10; i++) {
 							int16_t i_val = (int16_t)(dac_buffer[i] & 0xFFFF);
 							int16_t q_val = (int16_t)((dac_buffer[i] >> 16) & 0xFFFF);
 							printf("dac_buffer[%d]: I=%6d, Q=%6d\n", i, i_val, q_val);
@@ -1265,6 +1292,7 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 	// Освобождение памяти
 	free(frame_buffer);
 	free(rx_samples);
+	free(dac_data_32bit);
 
 	// destroy objects
     framegen64_destroy(fg);
