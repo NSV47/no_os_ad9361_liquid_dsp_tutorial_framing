@@ -38,7 +38,7 @@
 *******************************************************************************/
 #define XILINX_PLATFORM
 #define ADC_DMA_EXAMPLE
-#define ADC_DMA_IRQ_EXAMPLE
+// #define ADC_DMA_IRQ_EXAMPLE
 #define DAC_DMA_EXAMPLE
 /******************************************************************************/
 /***************************** Include Files **********************************/
@@ -590,6 +590,15 @@ static int mycallback(unsigned char *  _header,
                       void *           _userdata)
 {
     printf("***** callback invoked!\n");
+
+	printf("    header  (%s)\n",  _header_valid ? "valid" : "INVALID");
+    printf("    payload (%s)\n", _payload_valid ? "valid" : "INVALID");
+    framesyncstats_print(&_stats);
+
+    // type-cast, de-reference, and increment frame counter
+    unsigned int * counter = (unsigned int *) _userdata;
+    (*counter)++;
+
     return 0;
 }
 
@@ -626,6 +635,12 @@ void axi_dmac_mem_to_dev_isr_wrapper(void *ctx, uint32_t event, void *extra)
 *******************************************************************************/
 int main(void)
 {
+	// options
+    unsigned int frame_counter   =   0;     // userdata passed to callback
+    float        phase_offset    =   0.3f;  // carrier phase offset
+    float        frequency_offset=   0.02f; // carrier frequency offset
+    float        SNRdB           =  10.0f;  // signal-to-noise ratio [dB]
+    float        noise_floor     = -40.0f;  // noise floor [dB]
 
 	// allocate memory for arrays
     unsigned char header[8];                    // data header
@@ -638,7 +653,7 @@ int main(void)
     framegen64_print(fg);
 
 	// create frame synchronizer using default properties
-    framesync64 fs = framesync64_create(mycallback, NULL);
+    framesync64 fs = framesync64_create(mycallback, (void*)&frame_counter);
     framesync64_print(fs);
 
     // initialize header, payload
@@ -657,6 +672,19 @@ int main(void)
 
 	// execute synchronizer and receive the entire frame at once
     framesync64_execute(fs, buf, buf_len);
+
+	// 1. Находим максимальную амплитуду
+    float max_amp = 0.0f;
+    for (i = 0; i < buf_len; i++) {
+        float amp = cabsf(buf[i]);
+        if (amp > max_amp) max_amp = amp;
+    }
+    printf("Max amplitude: %.8f\n", max_amp);
+    
+    // 2. Вычисляем коэффициент нормализации
+    float normalize_gain = 0.9f / max_amp;
+    printf("Normalize gain: %.3f\n", normalize_gain);
+
 	#if 1
 	// выделяем память для DMA (убедитесь, что это согласовано с кешем)
 	uint32_t *frame_buffer = (uint32_t*)malloc(buf_len * sizeof(uint32_t));
@@ -668,10 +696,17 @@ int main(void)
 
 	// преобразуем данные
 	for (i = 0; i < buf_len; i++) {
+
 		// Масштабируем и квантуем
-		int16_t i_val = (int16_t)(crealf(buf[i]) * 32767.0f);
-		int16_t q_val = (int16_t)(cimagf(buf[i]) * 32767.0f);
+		// int16_t i_val = (int16_t)(crealf(buf[i]) * 32767.0f);
+		// int16_t q_val = (int16_t)(cimagf(buf[i]) * 32767.0f);
 		
+		float i_norm = crealf(buf[i]) * normalize_gain;
+        float q_norm = cimagf(buf[i]) * normalize_gain;
+
+		int16_t i_val = (int16_t)(i_norm * 32767.0f);
+        int16_t q_val = (int16_t)(q_norm * 32767.0f);
+
 		// Упаковываем в uint32_t
 		frame_buffer[i] = ((uint32_t)(q_val & 0xFFFF) << 16) | (uint32_t)(i_val & 0xFFFF);
 	}
@@ -685,20 +720,31 @@ int main(void)
     for (i=0; i<10; i++){
 		int16_t i_val = (int16_t)frame_buffer[i] & 0xffff;       // берём маской младший байт, 0xff == 0b11111111
 		int16_t q_val = (int16_t)((frame_buffer[i] >> 16) & 0xFFFF);      // младшие байты отсекутся при сдвиге
-        
+        float i_float = (float)i_val / 32767.0f / normalize_gain;
+        float q_float = (float)q_val / 32767.0f / normalize_gain;
 		// printf("%3u : %6d + j*%6d (hex: 0x%04X + j*0x%04X)\n", i, i_val, q_val, (uint16_t)i_val, (uint16_t)q_val);
 
 		// Восстанавливаем float для проверки
-		float i_float = (float)i_val / 32767.0f;
-		float q_float = (float)q_val / 32767.0f;
+		// float i_float = (float)i_val / 32767.0f;
+		// float q_float = (float)q_val / 32767.0f;
 		
 		printf("%3u : %6d + j*%6d  (float: %+8.6f + j*%+8.6f)\n", 
 			i, i_val, q_val, i_float, q_float);
 	}
 
 	float complex *rx_samples = (float complex*)malloc(1440 * sizeof(float complex));
-	convert_rx_buffer(frame_buffer, rx_samples, 1440);
+	// convert_rx_buffer(frame_buffer, rx_samples, 1440);
 
+	float inv_gain = 1.0f / normalize_gain;
+    for (i = 0; i < buf_len; i++) {
+        int16_t i_val = (int16_t)(frame_buffer[i] & 0xFFFF);
+        int16_t q_val = (int16_t)((frame_buffer[i] >> 16) & 0xFFFF);
+        
+        rx_samples[i] = ((float)i_val / 32767.0f * inv_gain) + 
+                        I * ((float)q_val / 32767.0f * inv_gain);
+    }
+
+	printf("\n=== Recovered samples ===\n");
 	for (size_t i = 0; i < 10; i++) {
 		printf("%3zu : %+12.8f + j*%+12.8f\n", 
 			i, crealf(rx_samples[i]), cimagf(rx_samples[i]));
@@ -874,7 +920,7 @@ int main(void)
 		// Transfer done flag
 		.transfer_done = 0,
 		// Signal transfer mode
-		.cyclic = NO, // CYCLIC
+		.cyclic = CYCLIC, // CYCLIC
 		// Address of data source
 		.src_addr = (uintptr_t)dac_buffer,
 		// Address of data destination
@@ -1165,7 +1211,7 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 						ensm_mode == ENSM_MODE_TX ? "OK" : "Error");
 				no_os_mdelay(1);
 			#endif	
-				uint8_t count_tx = 800;
+				uint16_t count_tx = 100;
 				while(count_tx--){ // count_tx--
 					Xil_DCacheFlush();
 
@@ -1178,7 +1224,7 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 
 					no_os_mdelay(10);
 
-					if(count_tx==190){
+					if(count_tx==0){
 						// Проверка первых 10 семплов в dac_buffer
 						for (i = 0; i < 20; i+=2) {
 							int16_t i_val = (int16_t)(dac_buffer[i] & 0xFFFF);
@@ -1202,7 +1248,7 @@ printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
 			ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
 			printf("SPI control - TX: %s\n",
 					ensm_mode == ENSM_MODE_TX ? "OK" : "Error");
-			no_os_mdelay(1000);
+			no_os_mdelay(10000);
 		#endif
 		#if 0		
 			ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_ALERT);
