@@ -563,7 +563,12 @@ static int mycallback(unsigned char *  _header,
 			printf("Received from %d: %s\n", 
 				received_msg->src_addr, 
 				(char*)received_msg->data);
-		} else {
+		} else if(received_msg->rel_addr == MY_ADDRESS){
+			// Это сообщение надо ретранслировать!
+			printf("Received from %d to %d\n", 
+				received_msg->src_addr, received_msg->rel_addr);
+		}
+		else{
 			printf("Message for %d, ignoring\n", received_msg->dst_addr);
 		}
 	
