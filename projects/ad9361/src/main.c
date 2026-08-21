@@ -48,9 +48,6 @@ struct axi_dmac *rx_dmac;
 struct axi_dmac *tx_dmac;
 
 struct ad9361_rf_phy *ad9361_phy;
-#ifdef FMCOMMS5
-struct ad9361_rf_phy *ad9361_phy_b;
-#endif
 
 #define MY_ADDRESS 0x02
 
@@ -157,7 +154,7 @@ void convert_adc_buffer(uint16_t *src, float complex *dst, size_t len) {
     }
 }
 
-#define MAXN 7 // максимальное количество вершин
+#define MAXN 5 // максимальное количество вершин
 
 typedef struct {
     int *data;
