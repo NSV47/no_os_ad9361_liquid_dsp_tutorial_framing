@@ -509,6 +509,17 @@ struct ad9361_rf_phy *ad9361_phy;
 struct ad9361_rf_phy *ad9361_phy_b;
 #endif
 
+#define MY_ADDRESS 0x02
+
+// Структура полезной нагрузки
+typedef struct {
+    uint8_t src_addr;      // Адрес источника (1 байт)
+    uint8_t dst_addr;      // Адрес получателя (1 байт)
+    uint8_t msg_type;      // Тип сообщения (1 байт)
+    uint8_t msg_len;       // Длина данных (1 байт)
+    uint8_t data[60];      // Сами данные (до 60 байт)
+} __attribute__((packed)) message_t;
+
 // user-defined static callback function
 static int mycallback(unsigned char *  _header,
                       int              _header_valid,
@@ -523,7 +534,7 @@ static int mycallback(unsigned char *  _header,
 		printf("    header  (%s)\n",  _header_valid ? "valid" : "INVALID");
 		printf("    payload (%s)\n", _payload_valid ? "valid" : "INVALID");
 		framesyncstats_print(&_stats);
-	#if 0
+	#if 1
 		printf("Hex: ");
 		for(uint8_t i=0;i<_payload_len &&i<64;i++){
 			printf("%02X", _payload[i]);
@@ -543,7 +554,20 @@ static int mycallback(unsigned char *  _header,
 		// type-cast, de-reference, and increment frame counter
 		unsigned int * counter = (unsigned int *) _userdata;
 		(*counter)++;
+	
+		// В приёмнике
+		message_t *received_msg = (message_t*)_payload;
+		if (received_msg->dst_addr == MY_ADDRESS) {
+			// Это сообщение для меня!
+			printf("Received from %d: %s\n", 
+				received_msg->src_addr, 
+				(char*)received_msg->data);
+		} else {
+			printf("Message for %d, ignoring\n", received_msg->dst_addr);
+		}
+	
 	}
+
     return 0;
 }
 
