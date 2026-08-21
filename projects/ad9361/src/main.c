@@ -509,15 +509,16 @@ struct ad9361_rf_phy *ad9361_phy;
 struct ad9361_rf_phy *ad9361_phy_b;
 #endif
 
-#define MY_ADDRESS 0x02
+#define MY_ADDRESS 0x05
 
 // Структура полезной нагрузки
 typedef struct {
     uint8_t src_addr;      // Адрес источника (1 байт)
+	uint8_t rel_addr;      // Адрес ретранслятора (1 байт)
 	uint8_t dst_addr;      // Адрес получателя (1 байт)
     uint8_t msg_type;      // Тип сообщения (1 байт)
     uint8_t msg_len;       // Длина данных (1 байт)
-    uint8_t data[60];      // Сами данные (до 60 байт)
+    uint8_t data[59];      // Сами данные (до 60 байт)
 } __attribute__((packed)) message_t;
 
 // user-defined static callback function
