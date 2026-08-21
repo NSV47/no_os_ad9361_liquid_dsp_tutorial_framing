@@ -56,6 +56,8 @@ struct ad9361_rf_phy *ad9361_phy_b;
 
 bool flagRepeater = false;
 int start=3, finish=5; // начальная и конечная вершины
+// Глобальная переменная
+// message_t *received_msg = NULL;
 
 // Структура полезной нагрузки
 typedef struct {
@@ -104,6 +106,13 @@ static int mycallback(unsigned char *  _header,
 	
 		// В приёмнике
 		message_t *received_msg = (message_t*)_payload;
+		// received_msg = (message_t*)malloc(sizeof(message_t));
+		// if (received_msg == NULL) {
+		// 	// Обработка ошибки
+		// 	return;
+		// }
+		// 3. Копируем данные из _payload в новую память
+    	// memcpy(received_msg, _payload, sizeof(message_t));
 		if (received_msg->dst_addr == MY_ADDRESS) {
 			// Это сообщение для меня!
 			printf("Received from %d: %s\n", 
@@ -115,7 +124,7 @@ static int mycallback(unsigned char *  _header,
 			printf("Received from %d to %d\n", 
 				received_msg->src_addr, received_msg->rpt_addr);
 			start=MY_ADDRESS;
-			finish=received_msg->dst_addr;
+			// finish=received_msg->dst_addr;
 		}
 		else{
 			printf("Message for %d, ignoring\n", received_msg->dst_addr);
@@ -163,6 +172,7 @@ void vec_free(Vector *);
 void init_graph();
 void free_graph();
 void print_graph();
+void reset_bfs_state();
 
 Vector G[MAXN];
 int queue[MAXN];      // очередь для bfs
@@ -214,6 +224,15 @@ int input_data[MAXN][MAXN] = {
 int main(void)
 {
 
+	// Формирование сообщения
+    message_t msg;
+	msg.src_addr = 0x01;      // Мой адрес
+    
+    msg.dst_addr = 0x03;      // Адрес получателя
+    msg.msg_type = 0x01;      // Тип: текстовое сообщение
+    msg.msg_len = strlen("Hello, World!");
+    strcpy((char*)msg.data, "Hello, World!");
+
 	init_graph();
 
     // и начинаем читать матрицу смежностси
@@ -251,8 +270,14 @@ int main(void)
     unsigned int i;
     for (i=0; i<8; i++)
         header[i] = i;
-    for (i=0; i<64; i++)
-        payload[i] = rand() & 0xff;
+    // for (i=0; i<64; i++)
+    //     payload[i] = rand() & 0xff;
+
+	// Заполнение payload
+    memcpy(payload, &msg, sizeof(msg));
+    for (int i = sizeof(msg); i < 64; i++) {
+        payload[i] = 0;  // Заполняем нулями
+    }
 
     // execute generator and assemble the frame
     framegen64_execute(fg, header, payload, buf);
@@ -665,6 +690,7 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 
 				if(flagRepeater){
 					flagRepeater=false;
+					reset_bfs_state();  // Добавить сброс
 					--start; --finish;
 					// запускаем bfs
 					bfs(start);
@@ -680,7 +706,7 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 							return 0; // то на этом всё и мы можем спокойно выйти из программы и закончить её
 						// но если не 0
 						// vector<int> path = {finish}; // изначально положим в него только конечную вершину
-						// flag=true;
+						bool flagRepeaterLocal=true;
 						Vector path;
 						vec_init(&path);
 						vec_push(&path, finish);
@@ -700,11 +726,38 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 						printf("debug: %d\n", vec_get(&path, path.size - 2)+1);
 
 						//------------------------------------------------------------------------------
-						// if(flag){
-						// 	msg.src_addr = (uint8_t)vec_get(&path, path.size - 1)+1;
-						// 	msg.rel_addr = (uint8_t)vec_get(&path, path.size - 2)+1;
-						// 	msg.dst_addr = (uint8_t)vec_get(&path, 0)+1;
-						// }
+						if(flagRepeaterLocal){
+							flagRepeaterLocal = false;
+					
+							msg.src_addr = (uint8_t)vec_get(&path, path.size - 1)+1;
+							msg.rpt_addr = (uint8_t)vec_get(&path, path.size - 2)+1;
+							msg.dst_addr = (uint8_t)vec_get(&path, 0)+1;
+
+							printf("debug: %d\n", msg.src_addr);
+							printf("debug: %d\n", msg.rpt_addr);
+							printf("debug: %d\n", msg.dst_addr);
+
+							// msg.msg_len = strlen("TEST");
+    						// strcpy((char*)msg.data, "TEST");
+
+							// memcpy(payload, &msg, sizeof(msg));
+							// for (int i = sizeof(msg); i < 64; i++) {
+							// 	payload[i] = 0;  // Заполняем нулями
+							// }
+
+							// for (i=0; i<64; i++)
+        					// 	payload[i] = 0x30; // rand() & 0xff;
+
+							// execute generator and assemble the frame
+							// framegen64_execute(fg, header, payload, buf);
+
+							// print a few of the generated frame samples to the screen
+							// for (unsigned int i=0; i<10; i++)
+							// 	printf("%3u : %12.8f + j*%12.8f\n", i, crealf(buf[i]), cimagf(buf[i]));
+
+							// EXECUTE synchronizer and receive the frame in one block
+    						// framesync64_execute(fs, buf, buf_len);
+						}
 						//------------------------------------------------------------------------------
 
 						// cout << endl;
@@ -828,6 +881,7 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 	free(frame_buffer);
 	free(rx_samples);
 	free(rx1_samples);
+	free_graph();
 
 	// destroy objects
     framegen64_destroy(fg);
@@ -902,4 +956,14 @@ void print_graph() {
         }
         printf("\n");
     }
+}
+
+void reset_bfs_state() {
+    for (int i = 0; i < MAXN; i++) {
+        visited[i] = false;
+        dist[i] = 0;
+        parent[i] = -1;
+    }
+    L = 0;
+    R = 0;
 }
