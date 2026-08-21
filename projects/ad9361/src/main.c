@@ -52,12 +52,15 @@ struct ad9361_rf_phy *ad9361_phy;
 struct ad9361_rf_phy *ad9361_phy_b;
 #endif
 
-#define MY_ADDRESS 0x05
+#define MY_ADDRESS 0x02
+
+bool flagRepeater = false;
+int start=3, finish=5; // начальная и конечная вершины
 
 // Структура полезной нагрузки
 typedef struct {
     uint8_t src_addr;      // Адрес источника (1 байт)
-	uint8_t rel_addr;      // Адрес ретранслятора (1 байт)
+	uint8_t rpt_addr;      // Адрес ретранслятора (1 байт)
 	uint8_t dst_addr;      // Адрес получателя (1 байт)
     uint8_t msg_type;      // Тип сообщения (1 байт)
     uint8_t msg_len;       // Длина данных (1 байт)
@@ -106,10 +109,13 @@ static int mycallback(unsigned char *  _header,
 			printf("Received from %d: %s\n", 
 				received_msg->src_addr, 
 				(char*)received_msg->data);
-		} else if(received_msg->rel_addr == MY_ADDRESS){
+		} else if(received_msg->rpt_addr == MY_ADDRESS){
 			// Это сообщение надо ретранслировать!
+			flagRepeater = true;
 			printf("Received from %d to %d\n", 
-				received_msg->src_addr, received_msg->rel_addr);
+				received_msg->src_addr, received_msg->rpt_addr);
+			start=MY_ADDRESS;
+			finish=received_msg->dst_addr;
 		}
 		else{
 			printf("Message for %d, ignoring\n", received_msg->dst_addr);
@@ -142,11 +148,83 @@ void convert_adc_buffer(uint16_t *src, float complex *dst, size_t len) {
     }
 }
 
+#define MAXN 7 // максимальное количество вершин
+
+typedef struct {
+    int *data;
+    int size;
+    int capacity;
+} Vector;
+
+void vec_init(Vector *);
+int vec_push(Vector *, int);
+int vec_get(Vector *, int);
+void vec_free(Vector *);
+void init_graph();
+void free_graph();
+void print_graph();
+
+Vector G[MAXN];
+int queue[MAXN];      // очередь для bfs
+int L = 0, R = 0;     // размер очереди
+bool visited[MAXN];   // для каждой вершины мы будем хранить были ли мы в ней или нет (Добавили ли её в очередь или нет)
+int dist[MAXN];       // массив для расстояний до данной вершины из начала
+int parent[MAXN];     // хранит в себе откуда мы пришли
+int n;
+
+int queue_size(){    // возвращает размер очереди
+    return R - L;
+}
+
+void queue_push(int x){ // положить эл-т в очередь
+    queue[R++] = x;
+}
+
+int queue_pop(){        // возвращает число первое из очереди
+    return queue[L++];
+}
+
+void bfs(int v){
+    visited[v] = true; // отмечаем, что вершину v положили в очередь
+    queue_push(v);     // собственно, кладём её в очередь
+    dist[v] = 0;       // расстояние до неё 0
+    while(queue_size() > 0){ // в цикле пока размер очереди больше нуля
+        int x = queue_pop(); // достанем очередную вершину
+        for(int i=0; i < G[x].size; ++i)   // переберём какие вершины из неё доступны (все вершины, которые у нее в списке смежности)
+            if (!visited[G[x].data[i]]){     // если они не посещены (если они не добавлены в очередь фактически)
+                visited[G[x].data[i]] = true; // то положим их в очередь
+                queue_push(G[x].data[i]);     // добавим в очередь
+                dist[G[x].data[i]] = dist[x] + 1; // и расстояние до неё это расстояние до x плюс 1
+                parent[G[x].data[i]] = x;         // запоминаем, что мы пришли из x
+            }
+    }
+}
+
+int input_data[MAXN][MAXN] = {
+    {0, 1, 0, 0, 1},
+    {1, 0, 1, 0, 0},
+	{0, 1, 0, 0, 0},
+	{0, 0, 0, 0, 0},
+	{1, 0, 0, 0, 0},
+};
+
 /***************************************************************************//**
  * @brief main
 *******************************************************************************/
 int main(void)
 {
+
+	init_graph();
+
+    // и начинаем читать матрицу смежностси
+    for(int i = 0; i < MAXN; i++) // в каждой строке
+		for(int j = 0; j < MAXN; j++){ // в каждом столбце
+			int a=input_data[i][j];
+			if(a==1)
+				vec_push(&G[i], j);
+		}
+
+	// print_graph();
 
 	// options
     unsigned int frame_counter   =   0;     // userdata passed to callback
@@ -584,6 +662,59 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 			bool flag2 = true;
 			bool flag3 = true;
 			while(1) {
+
+				if(flagRepeater){
+					flagRepeater=false;
+					--start; --finish;
+					// запускаем bfs
+					bfs(start);
+
+					// после того как мы его запустили, по идее мы должны были добраться до финиша
+					if (!visited[finish]) // но если финиш не посещённая вершина
+						printf("-1\n");
+					else{
+						//cout << dist[finish] << endl; // иначе просто выводим расстояние
+						printf("%d\n", dist[finish]);
+						
+						if (dist[finish] == 0) // если оно равно нулю
+							return 0; // то на этом всё и мы можем спокойно выйти из программы и закончить её
+						// но если не 0
+						// vector<int> path = {finish}; // изначально положим в него только конечную вершину
+						// flag=true;
+						Vector path;
+						vec_init(&path);
+						vec_push(&path, finish);
+						while(finish != start){ // а затем в цикле пока конечная вершина не равна начальной
+							// будем смотреть откуда мы в неё пришли
+							finish = parent[finish];
+							// path.push_back(finish); // и эту вершину в path добавлять
+							vec_push(&path, finish);
+							// тогда в этом векторе path накопятся последняя вершина, предпоследняя вершина, предпредпоследняя вершина и так до 100 
+						}
+						// всё что в конце надо сделать это вывести этот список задом наперёд
+						for(int i = path.size - 1; i >= 0; i--){
+							// cout << path[i]+1 << ' '; 
+							printf("%d ", vec_get(&path, i)+1);
+						}
+						printf("\n");
+						printf("debug: %d\n", vec_get(&path, path.size - 2)+1);
+
+						//------------------------------------------------------------------------------
+						// if(flag){
+						// 	msg.src_addr = (uint8_t)vec_get(&path, path.size - 1)+1;
+						// 	msg.rel_addr = (uint8_t)vec_get(&path, path.size - 2)+1;
+						// 	msg.dst_addr = (uint8_t)vec_get(&path, 0)+1;
+						// }
+						//------------------------------------------------------------------------------
+
+						// cout << endl;
+						printf("\n");
+
+						// Освобождаем память
+						vec_free(&path);
+					}
+				}
+
 				if(flag){
 					flag = false;
 				#if 1
@@ -712,4 +843,63 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 #endif
 
 	return 0;
+}
+
+// Инициализация
+void vec_init(Vector *v) {
+    v->data = NULL;
+    v->size = 0;
+    v->capacity = 0;
+}
+
+// Добавление элемента
+int vec_push(Vector *v, int value) {
+    if (v->size >= v->capacity) {
+        int new_cap = v->capacity ? v->capacity * 2 : 4;
+        int *new_data = realloc(v->data, new_cap * sizeof(int));
+        if (!new_data) return -1;  // Ошибка памяти
+        v->data = new_data;
+        v->capacity = new_cap;
+    }
+    v->data[v->size++] = value;
+    return 0;
+}
+
+// Получение элемента
+int vec_get(Vector *v, int index) {
+    return v->data[index];
+}
+
+// Очистка
+void vec_free(Vector *v) {
+    if (v->data != NULL) {
+        free(v->data);
+        v->data = NULL;
+    }
+    v->size = 0;
+    v->capacity = 0;
+}
+
+void init_graph() {
+    for (int i = 0; i < MAXN; i++) {
+        vec_init(&G[i]);
+    }
+}
+
+// Освобождение памяти
+void free_graph() {
+    for (int i = 0; i < MAXN; i++) {
+        vec_free(&G[i]);
+    }
+}
+
+// Обход
+void print_graph() {
+    for (int i = 0; i < MAXN; i++) {
+        printf("%d: ", i);
+        for (int j = 0; j < G[i].size; j++) {
+            printf("%d ", vec_get(&G[i], j));
+        }
+        printf("\n");
+    }
 }
