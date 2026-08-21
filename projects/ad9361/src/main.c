@@ -514,7 +514,7 @@ struct ad9361_rf_phy *ad9361_phy_b;
 // Структура полезной нагрузки
 typedef struct {
     uint8_t src_addr;      // Адрес источника (1 байт)
-    uint8_t dst_addr;      // Адрес получателя (1 байт)
+	uint8_t dst_addr;      // Адрес получателя (1 байт)
     uint8_t msg_type;      // Тип сообщения (1 байт)
     uint8_t msg_len;       // Длина данных (1 байт)
     uint8_t data[60];      // Сами данные (до 60 байт)
