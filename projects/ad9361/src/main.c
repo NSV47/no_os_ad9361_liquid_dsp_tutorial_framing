@@ -124,7 +124,7 @@ static int mycallback(unsigned char *  _header,
 			printf("Received from %d to %d\n", 
 				received_msg->src_addr, received_msg->rpt_addr);
 			start=MY_ADDRESS;
-			// finish=received_msg->dst_addr;
+			finish=received_msg->dst_addr;
 		}
 		else{
 			printf("Message for %d, ignoring\n", received_msg->dst_addr);
