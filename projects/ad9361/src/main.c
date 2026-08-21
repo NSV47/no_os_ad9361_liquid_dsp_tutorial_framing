@@ -484,7 +484,7 @@ int main(void)
 	struct axi_dma_transfer transfer = {
 		// Number of bytes to write/read
 		// .size = sizeof(sine_lut_iq),
-		.size = sizeof(frame_buffer),
+		.size = LIQUID_FRAME64_LEN * 2 * sizeof(uint32_t),
 		// Transfer done flag
 		.transfer_done = 0,
 		// Signal transfer mode
@@ -661,6 +661,20 @@ uint32_t bandwidth_hz_rx=77;
 ad9361_get_rx_rf_bandwidth(ad9361_phy, &bandwidth_hz_rx);
 printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 //--------------------------------------------------------------------------------------------------
+#if 1
+status = ad9361_set_tx_rf_bandwidth(ad9361_phy, 3.2E+6); // 2.45E+6
+if(status != 0){
+	printf("ad9361_set_tx_rf_bandwidth: ERROR!\n");
+}
+#endif
+//--------------------------------------------------------------------------------------------------
+uint32_t bandwidth_hz_tx=777;
+ad9361_get_tx_rf_bandwidth(ad9361_phy, &bandwidth_hz_tx);
+printf("bandwidth_hz_tx: %lu\n", bandwidth_hz_tx);
+//--------------------------------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------
+//--------------------------------------------------------------------------------------------------
 //--------------------------------------------------------------------------------------------------
 //--------------------------------------------------------------------------------------------------
 #ifdef TDD_SWITCH_STATE_EXAMPLE
@@ -759,6 +773,100 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 
 							// EXECUTE synchronizer and receive the frame in one block
     						framesync64_execute(fs, buf, buf_len);
+
+							// 1. Находим максимальную амплитуду
+							float max_amp = 0.0f;
+							for (i = 0; i < buf_len; i++) {
+								float amp = cabsf(buf[i]);
+								if (amp > max_amp) max_amp = amp;
+							}
+							printf("Max amplitude: %.8f\n", max_amp);
+
+							// 2. Вычисляем коэффициент нормализации
+							float normalize_gain = 0.9f / max_amp;
+							printf("Normalize gain: %.3f\n", normalize_gain);
+
+							// выделяем память для DMA (убедитесь, что это согласовано с кешем)
+							uint32_t *frame_buffer = (uint32_t*)malloc(buf_len * sizeof(uint32_t));
+							if (!frame_buffer) {
+								// обработка ошибки
+								printf("Error allocating frame_buffer\n");
+								return -1;
+							}
+
+							// преобразуем данные
+							for (i = 0; i < buf_len; i++) {
+
+								// Масштабируем и квантуем
+								// int16_t i_val = (int16_t)(crealf(buf[i]) * 32767.0f);
+								// int16_t q_val = (int16_t)(cimagf(buf[i]) * 32767.0f);
+								
+								float i_norm = crealf(buf[i]) * normalize_gain;
+								float q_norm = cimagf(buf[i]) * normalize_gain;
+
+								int16_t i_val = (int16_t)(i_norm * 32767.0f);
+								int16_t q_val = (int16_t)(q_norm * 32767.0f);
+
+								// Проверка переполнения
+								if (i_val > 32767 || i_val < -32768) {
+									printf("WARNING: i_val overflow at %d: %d\n", i, i_val);
+								}
+								if (q_val > 32767 || q_val < -32768) {
+									printf("WARNING: q_val overflow at %d: %d\n", i, q_val);
+								}
+
+								// Упаковываем в uint32_t
+								frame_buffer[i] = ((uint32_t)(q_val & 0xFFFF) << 16) | (uint32_t)(i_val & 0xFFFF);
+							}
+
+							axi_dac_load_custom_data(ad9361_phy->tx_dac, frame_buffer, LIQUID_FRAME64_LEN, (uintptr_t)dac_buffer);
+
+						#if 1
+							ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_TX);
+							ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
+							printf("SPI control - TX: %s\n",
+									ensm_mode == ENSM_MODE_TX ? "OK" : "Error");
+							no_os_mdelay(10);
+						#endif
+
+							uint16_t count_tx = 100;
+
+							while(count_tx--){ // count_tx--
+								Xil_DCacheFlush();
+
+								/* Transfer the data. */
+								axi_dmac_transfer_start(tx_dmac, &transfer);
+
+								/* Flush cache data. */
+								// Xil_DCacheInvalidateRange((uintptr_t)dac_buffer,sizeof(sine_lut_iq));
+								Xil_DCacheInvalidateRange((uintptr_t)dac_buffer, transfer.size);
+
+								// no_os_mdelay(10);
+
+								if(count_tx==0){
+									// Проверка первых 10 семплов в dac_buffer
+									for (i = 0; i < 10; i++) {
+										int16_t i_val = (int16_t)(dac_buffer[i] & 0xFFFF);
+										int16_t q_val = (int16_t)((dac_buffer[i] >> 16) & 0xFFFF);
+										printf("dac_buffer[%d]: I=%6d, Q=%6d\n", i, i_val, q_val);
+									}
+									printf("=====================\n");
+								}
+							}
+
+						#if 1		
+							ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_ALERT);
+							ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
+							printf("SPI control - Alert: %s\n",
+									ensm_mode == ENSM_MODE_ALERT ? "OK" : "Error");
+							no_os_mdelay(1000);
+							// flag =true;
+						#endif
+							ad9361_set_en_state_machine_mode(ad9361_phy, ENSM_MODE_RX);
+							ad9361_get_en_state_machine_mode(ad9361_phy, &ensm_mode);
+							printf("SPI control - RX: %s\n", 
+								ensm_mode == ENSM_MODE_RX ? "OK" : "Error");
+							no_os_mdelay(1000);
 						}
 						//------------------------------------------------------------------------------
 
@@ -786,6 +894,22 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 						printf("set_rx_sampling_freq: ERROR!\n");
 					}
 				#endif
+					//--------------------------------------------------------------------------------------------------
+				#if 1
+					status = ad9361_set_tx_sampling_freq(ad9361_phy, 3.2E6); // 2.45E6
+					if(status != 0){
+						printf("ad9361_set_tx_sampling_freq: ERROR!\n");
+					}
+				#endif
+					//--------------------------------------------------------------------------------------------------
+				#if 1
+					uint32_t sampling_freq_hz_tx=777;
+					ad9361_get_tx_sampling_freq(ad9361_phy, &sampling_freq_hz_tx);
+					printf("sampling_freq_hz_tx: %lu\n", sampling_freq_hz_tx);
+				#endif	
+					//--------------------------------------------------------------------------------------------------
+					//--------------------------------------------------------------------------------------------------
+					//--------------------------------------------------------------------------------------------------
 					//--------------------------------------------------------------------------------------------------
 					//--------------------------------------------------------------------------------------------------
 					uint32_t sampling_freq_hz_rx=777;
