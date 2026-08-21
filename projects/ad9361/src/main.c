@@ -740,8 +740,10 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 							msg.msg_len = strlen("TEST");
     						strcpy((char*)msg.data, "TEST");
 
-							memcpy(payload, &msg, sizeof(msg));
-							for (int i = sizeof(msg); i < 64; i++) {
+							printf("debug: %d\n", sizeof(msg)); // выводит значние 64
+
+							memcpy(payload, &msg, sizeof(msg)); 
+							for (int i = sizeof(msg); i < 64; i++) { // то есть вот здесь ошибка и payload не забивается нулями после моего сообщения
 								payload[i] = 0x30;  // Заполняем нулями
 							}
 
