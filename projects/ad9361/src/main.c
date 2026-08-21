@@ -737,26 +737,26 @@ printf("bandwidth_hz_rx: %lu\n", bandwidth_hz_rx);
 							printf("debug: %d\n", msg.rpt_addr);
 							printf("debug: %d\n", msg.dst_addr);
 
-							// msg.msg_len = strlen("TEST");
-    						// strcpy((char*)msg.data, "TEST");
+							msg.msg_len = strlen("TEST");
+    						strcpy((char*)msg.data, "TEST");
 
-							// memcpy(payload, &msg, sizeof(msg));
-							// for (int i = sizeof(msg); i < 64; i++) {
-							// 	payload[i] = 0;  // Заполняем нулями
-							// }
+							memcpy(payload, &msg, sizeof(msg));
+							for (int i = sizeof(msg); i < 64; i++) {
+								payload[i] = 0x30;  // Заполняем нулями
+							}
 
 							// for (i=0; i<64; i++)
         					// 	payload[i] = 0x30; // rand() & 0xff;
 
 							// execute generator and assemble the frame
-							// framegen64_execute(fg, header, payload, buf);
+							framegen64_execute(fg, header, payload, buf);
 
 							// print a few of the generated frame samples to the screen
-							// for (unsigned int i=0; i<10; i++)
-							// 	printf("%3u : %12.8f + j*%12.8f\n", i, crealf(buf[i]), cimagf(buf[i]));
+							for (unsigned int i=0; i<10; i++)
+								printf("%3u : %12.8f + j*%12.8f\n", i, crealf(buf[i]), cimagf(buf[i]));
 
 							// EXECUTE synchronizer and receive the frame in one block
-    						// framesync64_execute(fs, buf, buf_len);
+    						framesync64_execute(fs, buf, buf_len);
 						}
 						//------------------------------------------------------------------------------
 
